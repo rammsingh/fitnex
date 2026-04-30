@@ -9,6 +9,7 @@ import earningsRouter from "./earnings";
 import notificationsRouter from "./notifications";
 import adminPanelRouter from "./adminPanel";
 import vendorDeskRouter from "./vendorDesk";
+import controlTowerRouter from "./controlTower";
 
 const router: IRouter = Router();
 
@@ -22,5 +23,6 @@ router.use(earningsRouter);
 router.use(notificationsRouter);
 router.use(adminPanelRouter);
 router.use(vendorDeskRouter);
+router.use(controlTowerRouter);
 
 export default router;

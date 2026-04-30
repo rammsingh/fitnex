@@ -18,7 +18,7 @@ Full-stack fitness aggregator MVP. Users buy "Bharat Credits" (1 INR = 1 credit)
 
 | Table | Purpose |
 |---|---|
-| users | Phone-based accounts |
+| users | Phone-based accounts (role: USER/VENDOR/ADMIN/MARKETING, isSuperAdmin flag) |
 | wallets | balance + bonusBalance per user |
 | credit_ledger | TOPUP / BOOKING / REFUND / BONUS entries |
 | facilities | Gyms & yoga studios with ownerId for partner |

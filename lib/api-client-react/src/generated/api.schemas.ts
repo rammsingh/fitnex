@@ -36,14 +36,65 @@ export interface OtpVerifyBody {
   fullName?: string;
 }
 
+export type UserRole = (typeof UserRole)[keyof typeof UserRole];
+
+export const UserRole = {
+  USER: "USER",
+  VENDOR: "VENDOR",
+  ADMIN: "ADMIN",
+  MARKETING: "MARKETING",
+} as const;
+
 export interface User {
   id: string;
   phone: string;
   fullName: string;
+  role: UserRole;
+  isSuperAdmin: boolean;
 }
 
 export interface AuthSession {
   user: User;
+}
+
+export type UserWithRoleRole =
+  (typeof UserWithRoleRole)[keyof typeof UserWithRoleRole];
+
+export const UserWithRoleRole = {
+  USER: "USER",
+  VENDOR: "VENDOR",
+  ADMIN: "ADMIN",
+  MARKETING: "MARKETING",
+} as const;
+
+export interface UserWithRole {
+  id: string;
+  phone: string;
+  fullName: string;
+  role: UserWithRoleRole;
+  isSuperAdmin: boolean;
+  createdAt: string;
+}
+
+export interface GymBookingAnalytic {
+  facilityId: string;
+  facilityName: string;
+  facilityType: string;
+  city: string;
+  totalSlots: number;
+  totalBooked: number;
+  totalAttended: number;
+  totalCancelled: number;
+  occupancyRate: number;
+}
+
+export interface FinancialReport {
+  creditsSold: number;
+  creditsRealized: number;
+  creditsRefunded: number;
+  creditsBonus: number;
+  totalUsers: number;
+  totalRevenue: number;
 }
 
 export interface Wallet {
@@ -321,6 +372,22 @@ export interface PartnerNotification {
 
 export interface UnreadCountResponse {
   count: number;
+}
+
+export interface PlatformStats {
+  /** Total credits purchased via top-up */
+  creditsSold: number;
+  /** Credits actually spent on bookings */
+  creditsRealized: number;
+  /** Credits refunded from cancellations */
+  creditsRefunded: number;
+  /** Welcome/promo bonus credits issued */
+  creditsBonus: number;
+  activeUsers: number;
+  totalBookings: number;
+  totalFacilities: number;
+  /** creditsRealized / creditsSold ratio */
+  conversionRate: number;
 }
 
 export type SearchFacilitiesParams = {

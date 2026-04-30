@@ -700,7 +700,71 @@ components:
           type: string
         fullName:
           type: string
-      required: [id, phone, fullName]
+        role:
+          type: string
+          enum: [USER, VENDOR, ADMIN, MARKETING]
+        isSuperAdmin:
+          type: boolean
+      required: [id, phone, fullName, role, isSuperAdmin]
+
+    UserWithRole:
+      type: object
+      properties:
+        id:
+          type: string
+        phone:
+          type: string
+        fullName:
+          type: string
+        role:
+          type: string
+          enum: [USER, VENDOR, ADMIN, MARKETING]
+        isSuperAdmin:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, phone, fullName, role, isSuperAdmin, createdAt]
+
+    GymBookingAnalytic:
+      type: object
+      properties:
+        facilityId:
+          type: string
+        facilityName:
+          type: string
+        facilityType:
+          type: string
+        city:
+          type: string
+        totalSlots:
+          type: integer
+        totalBooked:
+          type: integer
+        totalAttended:
+          type: integer
+        totalCancelled:
+          type: integer
+        occupancyRate:
+          type: number
+      required: [facilityId, facilityName, facilityType, city, totalSlots, totalBooked, totalAttended, totalCancelled, occupancyRate]
+
+    FinancialReport:
+      type: object
+      properties:
+        creditsSold:
+          type: integer
+        creditsRealized:
+          type: integer
+        creditsRefunded:
+          type: integer
+        creditsBonus:
+          type: integer
+        totalUsers:
+          type: integer
+        totalRevenue:
+          type: integer
+      required: [creditsSold, creditsRealized, creditsRefunded, creditsBonus, totalUsers, totalRevenue]
 
     Me:
       type: object

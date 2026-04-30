@@ -40,6 +40,8 @@ export const VerifyOtpResponse = zod.object({
     id: zod.string(),
     phone: zod.string(),
     fullName: zod.string(),
+    role: zod.enum(["USER", "VENDOR", "ADMIN", "MARKETING"]),
+    isSuperAdmin: zod.boolean(),
   }),
 });
 
@@ -58,6 +60,8 @@ export const GetMeResponse = zod.object({
     id: zod.string(),
     phone: zod.string(),
     fullName: zod.string(),
+    role: zod.enum(["USER", "VENDOR", "ADMIN", "MARKETING"]),
+    isSuperAdmin: zod.boolean(),
   }),
   wallet: zod.object({
     userId: zod.string(),

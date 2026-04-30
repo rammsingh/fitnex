@@ -6,11 +6,19 @@ import crypto from "crypto";
 export const SESSION_COOKIE = "fb_session";
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 days
 
+export type SessionUser = {
+  id: string;
+  phone: string;
+  fullName: string;
+  role: string;
+  isSuperAdmin: boolean;
+};
+
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Express {
     interface Request {
-      user?: { id: string; phone: string; fullName: string };
+      user?: SessionUser;
     }
   }
 }
@@ -40,23 +48,31 @@ export function clearSessionCookie(res: Response) {
   res.clearCookie(SESSION_COOKIE, { path: "/" });
 }
 
-export async function loadSessionUser(req: Request) {
+export async function loadSessionUser(req: Request): Promise<SessionUser | null> {
   const sessionId = (req as Request & { cookies?: Record<string, string> }).cookies?.[SESSION_COOKIE];
   if (!sessionId) return null;
 
   const now = new Date();
   const [row] = await db
     .select({
-      userId: sessionsTable.userId,
-      phone: usersTable.phone,
-      fullName: usersTable.fullName,
+      userId:       sessionsTable.userId,
+      phone:        usersTable.phone,
+      fullName:     usersTable.fullName,
+      role:         usersTable.role,
+      isSuperAdmin: usersTable.isSuperAdmin,
     })
     .from(sessionsTable)
     .innerJoin(usersTable, eq(usersTable.id, sessionsTable.userId))
     .where(and(eq(sessionsTable.id, sessionId), gt(sessionsTable.expiresAt, now)));
 
   if (!row) return null;
-  return { id: row.userId, phone: row.phone, fullName: row.fullName };
+  return {
+    id:           row.userId,
+    phone:        row.phone,
+    fullName:     row.fullName,
+    role:         row.role,
+    isSuperAdmin: row.isSuperAdmin,
+  };
 }
 
 export async function attachUser(req: Request, _res: Response, next: NextFunction) {
@@ -72,6 +88,30 @@ export async function attachUser(req: Request, _res: Response, next: NextFunctio
 export function requireAuth(req: Request, res: Response, next: NextFunction) {
   if (!req.user) {
     res.status(401).json({ error: "Not authenticated" });
+    return;
+  }
+  next();
+}
+
+export function requireAdmin(req: Request, res: Response, next: NextFunction) {
+  if (!req.user) {
+    res.status(401).json({ error: "Not authenticated" });
+    return;
+  }
+  if (!req.user.isSuperAdmin && req.user.role !== "ADMIN") {
+    res.status(403).json({ error: "Admin access required" });
+    return;
+  }
+  next();
+}
+
+export function requireSuperAdmin(req: Request, res: Response, next: NextFunction) {
+  if (!req.user) {
+    res.status(401).json({ error: "Not authenticated" });
+    return;
+  }
+  if (!req.user.isSuperAdmin) {
+    res.status(403).json({ error: "Super Admin access required" });
     return;
   }
   next();

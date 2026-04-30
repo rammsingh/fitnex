@@ -1,0 +1,190 @@
+import { Router, type IRouter } from "express";
+import { eq, desc, count, sum, ne } from "drizzle-orm";
+import {
+  db,
+  usersTable,
+  facilitiesTable,
+  bookingsTable,
+  slotsTable,
+  creditLedgerTable,
+} from "@workspace/db";
+import { requireAuth, requireAdmin, requireSuperAdmin } from "../middlewares/session";
+
+const router: IRouter = Router();
+
+// ── User Registry (Admin+) ─────────────────────────────────────────────────
+router.get("/admin-panel/users", requireAuth, requireAdmin, async (_req, res): Promise<void> => {
+  const users = await db
+    .select({
+      id:           usersTable.id,
+      phone:        usersTable.phone,
+      fullName:     usersTable.fullName,
+      role:         usersTable.role,
+      isSuperAdmin: usersTable.isSuperAdmin,
+      createdAt:    usersTable.createdAt,
+    })
+    .from(usersTable)
+    .orderBy(desc(usersTable.createdAt));
+
+  res.json(users);
+});
+
+// ── Change a user's role (Super Admin only) ────────────────────────────────
+router.put(
+  "/admin-panel/users/:id/role",
+  requireAuth,
+  requireSuperAdmin,
+  async (req, res): Promise<void> => {
+    const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    const { role } = req.body as { role?: string };
+    const VALID_ROLES = ["USER", "VENDOR", "ADMIN", "MARKETING"];
+
+    if (!role || !VALID_ROLES.includes(role)) {
+      res.status(400).json({ error: `role must be one of ${VALID_ROLES.join(", ")}` });
+      return;
+    }
+    // Protect the super admin account from role changes
+    const [target] = await db
+      .select({ isSuperAdmin: usersTable.isSuperAdmin })
+      .from(usersTable)
+      .where(eq(usersTable.id, id));
+    if (!target) {
+      res.status(404).json({ error: "User not found" });
+      return;
+    }
+    if (target.isSuperAdmin) {
+      res.status(403).json({ error: "Cannot change Super Admin role" });
+      return;
+    }
+
+    const [updated] = await db
+      .update(usersTable)
+      .set({ role })
+      .where(eq(usersTable.id, id))
+      .returning({ id: usersTable.id, role: usersTable.role });
+
+    res.json(updated);
+  },
+);
+
+// ── Facility Registry (Admin+) ─────────────────────────────────────────────
+router.get(
+  "/admin-panel/facilities-registry",
+  requireAuth,
+  requireAdmin,
+  async (_req, res): Promise<void> => {
+    const facilities = await db
+      .select({
+        id:              facilitiesTable.id,
+        name:            facilitiesTable.name,
+        type:            facilitiesTable.type,
+        city:            facilitiesTable.city,
+        address:         facilitiesTable.address,
+        baseCreditCost:  facilitiesTable.baseCreditCost,
+        ownerId:         facilitiesTable.ownerId,
+        latitude:        facilitiesTable.latitude,
+        longitude:       facilitiesTable.longitude,
+      })
+      .from(facilitiesTable)
+      .orderBy(facilitiesTable.name);
+
+    res.json(facilities);
+  },
+);
+
+// ── Gym-wise Booking Analytics (Admin+) ────────────────────────────────────
+router.get(
+  "/admin-panel/booking-analytics",
+  requireAuth,
+  requireAdmin,
+  async (_req, res): Promise<void> => {
+    const facilities = await db
+      .select({
+        id:   facilitiesTable.id,
+        name: facilitiesTable.name,
+        type: facilitiesTable.type,
+        city: facilitiesTable.city,
+      })
+      .from(facilitiesTable)
+      .orderBy(facilitiesTable.name);
+
+    const slotCounts = await db
+      .select({ facilityId: slotsTable.facilityId, total: count() })
+      .from(slotsTable)
+      .groupBy(slotsTable.facilityId);
+
+    const bookingStats = await db
+      .select({
+        facilityId: slotsTable.facilityId,
+        status:     bookingsTable.status,
+        cnt:        count(),
+      })
+      .from(bookingsTable)
+      .innerJoin(slotsTable, eq(slotsTable.id, bookingsTable.slotId))
+      .groupBy(slotsTable.facilityId, bookingsTable.status);
+
+    // Index
+    const slotMap: Record<string, number> = {};
+    for (const r of slotCounts) slotMap[r.facilityId] = Number(r.total);
+
+    const bookingMap: Record<string, Record<string, number>> = {};
+    for (const r of bookingStats) {
+      bookingMap[r.facilityId] ??= {};
+      bookingMap[r.facilityId][r.status] = Number(r.cnt);
+    }
+
+    const result = facilities.map((f) => {
+      const b = bookingMap[f.id] ?? {};
+      const totalBooked    = (b["BOOKED"]   ?? 0) + (b["ATTENDED"] ?? 0);
+      const totalAttended  = b["ATTENDED"]  ?? 0;
+      const totalCancelled = b["CANCELLED"] ?? 0;
+      const totalSlots     = slotMap[f.id]  ?? 0;
+      const occupancyRate  = totalSlots > 0
+        ? Math.round((totalBooked / totalSlots) * 100) / 100
+        : 0;
+      return {
+        facilityId:    f.id,
+        facilityName:  f.name,
+        facilityType:  f.type,
+        city:          f.city,
+        totalSlots,
+        totalBooked,
+        totalAttended,
+        totalCancelled,
+        occupancyRate,
+      };
+    });
+
+    res.json(result);
+  },
+);
+
+// ── Global Financial Report (Admin+) ───────────────────────────────────────
+router.get(
+  "/admin-panel/financial-report",
+  requireAuth,
+  requireAdmin,
+  async (_req, res): Promise<void> => {
+    const [ledger, userCount] = await Promise.all([
+      db.select({ type: creditLedgerTable.type, total: sum(creditLedgerTable.amount) })
+        .from(creditLedgerTable)
+        .groupBy(creditLedgerTable.type),
+      db.select({ c: count() }).from(usersTable),
+    ]);
+
+    const byType = Object.fromEntries(
+      ledger.map((r) => [r.type, Math.abs(Number(r.total ?? 0))]),
+    );
+
+    res.json({
+      creditsSold:     byType["TOPUP"]    ?? 0,
+      creditsRealized: byType["BOOKING"]  ?? 0,
+      creditsRefunded: byType["REFUND"]   ?? 0,
+      creditsBonus:    byType["BONUS"]    ?? 0,
+      totalUsers:      Number(userCount[0]?.c ?? 0),
+      totalRevenue:    byType["TOPUP"]    ?? 0,
+    });
+  },
+);
+
+export default router;

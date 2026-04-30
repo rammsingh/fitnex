@@ -51,12 +51,14 @@ router.post("/auth/otp/verify", async (req, res): Promise<void> => {
     return;
   }
 
+  const SUPER_ADMIN_PHONE = "9654946353";
   let [user] = await db.select().from(usersTable).where(eq(usersTable.phone, phone));
   if (!user) {
     const fullName = (parsed.data.fullName ?? "").trim() || `User ${phone.slice(-4)}`;
-    [user] = await db.insert(usersTable).values({ phone, fullName }).returning();
+    const isSuperAdmin = phone === SUPER_ADMIN_PHONE;
+    const role = isSuperAdmin ? "ADMIN" : "USER";
+    [user] = await db.insert(usersTable).values({ phone, fullName, isSuperAdmin, role }).returning();
     await db.insert(walletsTable).values({ userId: user.id, balance: 0, bonusBalance: 100 });
-    // Seed bonus ledger entry
     const { creditLedgerTable } = await import("@workspace/db");
     await db.insert(creditLedgerTable).values({
       userId: user.id,
@@ -65,11 +67,26 @@ router.post("/auth/otp/verify", async (req, res): Promise<void> => {
       balanceAfter: 100,
       description: "Welcome bonus",
     });
+  } else if (phone === SUPER_ADMIN_PHONE && !user.isSuperAdmin) {
+    // Retroactively grant super admin to the hardcoded number
+    [user] = await db
+      .update(usersTable)
+      .set({ isSuperAdmin: true, role: "ADMIN" })
+      .where(eq(usersTable.id, user.id))
+      .returning();
   }
 
   const sid = await createSession(user.id);
   setSessionCookie(res, sid);
-  res.json({ user: { id: user.id, phone: user.phone, fullName: user.fullName } });
+  res.json({
+    user: {
+      id: user.id,
+      phone: user.phone,
+      fullName: user.fullName,
+      role: user.role,
+      isSuperAdmin: user.isSuperAdmin,
+    },
+  });
 });
 
 router.post("/auth/logout", async (req, res): Promise<void> => {
