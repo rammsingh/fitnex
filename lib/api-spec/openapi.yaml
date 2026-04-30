@@ -186,6 +186,12 @@ paths:
           schema:
             type: string
             enum: [GYM, YOGA, CLUB]
+        - name: name
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Filter by facility name (case-insensitive substring)
       responses:
         "200":
           description: Facilities sorted by distance
@@ -628,6 +634,98 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+
+  /leads:
+    get:
+      operationId: getLeads
+      tags: [leads]
+      summary: List all leads (admin + marketing only)
+      parameters:
+        - name: pincode
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: type
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [GYM, YOGA, CLUB]
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [DISCOVERED, INVITED, REGISTERED]
+      responses:
+        "200":
+          description: List of leads
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Lead"
+    post:
+      operationId: createLead
+      tags: [leads]
+      summary: Add a new lead (admin + marketing only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeadCreateInput"
+      responses:
+        "201":
+          description: Lead created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lead"
+
+  /leads/{id}/invite:
+    post:
+      operationId: inviteLead
+      tags: [leads]
+      summary: Send marketing invite email to a lead
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Invite sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lead"
+
+  /partner-register:
+    post:
+      operationId: partnerRegister
+      tags: [leads]
+      summary: Public partner self-registration form submission
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartnerRegisterInput"
+      responses:
+        "200":
+          description: Registration received
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                required: [ok]
 
 components:
   schemas:
@@ -1210,3 +1308,90 @@ components:
           type: number
           description: creditsRealized / creditsSold ratio
       required: [creditsSold, creditsRealized, creditsRefunded, creditsBonus, activeUsers, totalBookings, totalFacilities, conversionRate]
+
+    Lead:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+          enum: [GYM, YOGA, CLUB]
+        address:
+          type: string
+        city:
+          type: string
+        pincode:
+          type: string
+        contactName:
+          type: string
+          nullable: true
+        contactEmail:
+          type: string
+          nullable: true
+        contactPhone:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [DISCOVERED, INVITED, REGISTERED]
+        invitedAt:
+          type: string
+          format: date-time
+          nullable: true
+        registeredAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, name, type, address, city, pincode, status, createdAt]
+
+    LeadCreateInput:
+      type: object
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+          enum: [GYM, YOGA, CLUB]
+        address:
+          type: string
+        city:
+          type: string
+        pincode:
+          type: string
+        contactName:
+          type: string
+        contactEmail:
+          type: string
+        contactPhone:
+          type: string
+      required: [name, type, address, city, pincode]
+
+    PartnerRegisterInput:
+      type: object
+      properties:
+        facilityName:
+          type: string
+        ownerName:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        type:
+          type: string
+          enum: [GYM, YOGA, CLUB]
+        address:
+          type: string
+        city:
+          type: string
+        pincode:
+          type: string
+        refLeadId:
+          type: string
+      required: [facilityName, ownerName, email, phone, type, address, city, pincode]

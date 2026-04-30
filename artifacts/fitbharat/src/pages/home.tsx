@@ -5,7 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MapPin, Star, Navigation, Map as MapIcon, List as ListIcon, Activity } from "lucide-react";
+import { MapPin, Star, Navigation, Map as MapIcon, List as ListIcon, Activity, Search, X } from "lucide-react";
 import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
 import L from "leaflet";
 import { SearchFacilitiesType } from "@workspace/api-client-react";
@@ -56,6 +56,7 @@ function MapUpdater({ center }: { center: [number, number] }) {
 export default function Home() {
   const [location, setLocation] = useState<{ lat: number, lon: number } | null>(null);
   const [filterType, setFilterType] = useState<SearchFacilitiesType | undefined>();
+  const [nameSearch, setNameSearch] = useState("");
   const [viewMode, setViewMode] = useState<"MAP" | "LIST">("LIST");
   const [hoveredFacilityId, setHoveredFacilityId] = useState<string | null>(null);
 
@@ -82,7 +83,7 @@ export default function Home() {
   const queryLon = location?.lon ?? 77.5946;
 
   const { data: facilities, isLoading: isLoadingFacilities } = useSearchFacilities(
-    { lat: queryLat, lon: queryLon, radiusKm: 10, type: filterType },
+    { lat: queryLat, lon: queryLon, radiusKm: 5, type: filterType, name: nameSearch || undefined },
     { query: { enabled: !!location } }
   );
 
@@ -105,7 +106,7 @@ export default function Home() {
       
       {/* Left Panel: Content */}
       <div className={`w-full md:w-[450px] lg:w-[500px] flex flex-col h-full bg-background border-r z-10 ${viewMode === 'MAP' ? 'hidden md:flex' : 'flex'}`}>
-        <div className="p-4 border-b space-y-4 shrink-0 bg-background/95 backdrop-blur-sm z-20">
+        <div className="p-4 border-b space-y-3 shrink-0 bg-background/95 backdrop-blur-sm z-20">
           <div className="flex items-center justify-between">
             <h1 className="text-2xl font-bold tracking-tight">Discover</h1>
             <div className="md:hidden flex bg-muted rounded-lg p-1">
@@ -124,7 +125,26 @@ export default function Home() {
             </div>
           </div>
           
-          {stats && (
+          {/* Name search bar */}
+          <div className="relative">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+            <Input
+              value={nameSearch}
+              onChange={(e) => setNameSearch(e.target.value)}
+              placeholder="Search by name…"
+              className="pl-8 pr-8 h-9 text-sm"
+            />
+            {nameSearch && (
+              <button
+                onClick={() => setNameSearch("")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          {stats && !nameSearch && (
             <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
               <Badge variant="secondary" className="whitespace-nowrap font-medium text-xs py-1">
                 <Activity className="w-3 h-3 mr-1" />

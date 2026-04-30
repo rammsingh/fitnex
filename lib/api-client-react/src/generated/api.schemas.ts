@@ -394,11 +394,88 @@ export interface PlatformStats {
   conversionRate: number;
 }
 
+export type LeadType = (typeof LeadType)[keyof typeof LeadType];
+
+export const LeadType = {
+  GYM: "GYM",
+  YOGA: "YOGA",
+  CLUB: "CLUB",
+} as const;
+
+export type LeadStatus = (typeof LeadStatus)[keyof typeof LeadStatus];
+
+export const LeadStatus = {
+  DISCOVERED: "DISCOVERED",
+  INVITED: "INVITED",
+  REGISTERED: "REGISTERED",
+} as const;
+
+export interface Lead {
+  id: string;
+  name: string;
+  type: LeadType;
+  address: string;
+  city: string;
+  pincode: string;
+  contactName?: string | null;
+  contactEmail?: string | null;
+  contactPhone?: string | null;
+  status: LeadStatus;
+  invitedAt?: string | null;
+  registeredAt?: string | null;
+  createdAt: string;
+}
+
+export type LeadCreateInputType =
+  (typeof LeadCreateInputType)[keyof typeof LeadCreateInputType];
+
+export const LeadCreateInputType = {
+  GYM: "GYM",
+  YOGA: "YOGA",
+  CLUB: "CLUB",
+} as const;
+
+export interface LeadCreateInput {
+  name: string;
+  type: LeadCreateInputType;
+  address: string;
+  city: string;
+  pincode: string;
+  contactName?: string;
+  contactEmail?: string;
+  contactPhone?: string;
+}
+
+export type PartnerRegisterInputType =
+  (typeof PartnerRegisterInputType)[keyof typeof PartnerRegisterInputType];
+
+export const PartnerRegisterInputType = {
+  GYM: "GYM",
+  YOGA: "YOGA",
+  CLUB: "CLUB",
+} as const;
+
+export interface PartnerRegisterInput {
+  facilityName: string;
+  ownerName: string;
+  email: string;
+  phone: string;
+  type: PartnerRegisterInputType;
+  address: string;
+  city: string;
+  pincode: string;
+  refLeadId?: string;
+}
+
 export type SearchFacilitiesParams = {
   lat: number;
   lon: number;
   radiusKm?: number;
   type?: SearchFacilitiesType;
+  /**
+   * Filter by facility name (case-insensitive substring)
+   */
+  name?: string;
 };
 
 export type SearchFacilitiesType =
@@ -426,4 +503,31 @@ export const ListBookingsStatus = {
 
 export type ListNotificationsParams = {
   unreadOnly?: boolean;
+};
+
+export type GetLeadsParams = {
+  pincode?: string;
+  type?: GetLeadsType;
+  status?: GetLeadsStatus;
+};
+
+export type GetLeadsType = (typeof GetLeadsType)[keyof typeof GetLeadsType];
+
+export const GetLeadsType = {
+  GYM: "GYM",
+  YOGA: "YOGA",
+  CLUB: "CLUB",
+} as const;
+
+export type GetLeadsStatus =
+  (typeof GetLeadsStatus)[keyof typeof GetLeadsStatus];
+
+export const GetLeadsStatus = {
+  DISCOVERED: "DISCOVERED",
+  INVITED: "INVITED",
+  REGISTERED: "REGISTERED",
+} as const;
+
+export type PartnerRegister200 = {
+  ok: boolean;
 };

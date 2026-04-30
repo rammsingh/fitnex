@@ -119,6 +119,10 @@ export const SearchFacilitiesQueryParams = zod.object({
   lon: zod.coerce.number(),
   radiusKm: zod.coerce.number().default(searchFacilitiesQueryRadiusKmDefault),
   type: zod.enum(["GYM", "YOGA", "CLUB"]).optional(),
+  name: zod.coerce
+    .string()
+    .optional()
+    .describe("Filter by facility name (case-insensitive substring)"),
 });
 
 export const SearchFacilitiesResponseItem = zod.object({
@@ -654,4 +658,86 @@ export const MarkPayoutPaidResponse = zod.object({
   reference: zod.string().nullish(),
   requestedAt: zod.coerce.date(),
   paidAt: zod.coerce.date().nullish(),
+});
+
+/**
+ * @summary List all leads (admin + marketing only)
+ */
+export const GetLeadsQueryParams = zod.object({
+  pincode: zod.coerce.string().optional(),
+  type: zod.enum(["GYM", "YOGA", "CLUB"]).optional(),
+  status: zod.enum(["DISCOVERED", "INVITED", "REGISTERED"]).optional(),
+});
+
+export const GetLeadsResponseItem = zod.object({
+  id: zod.string(),
+  name: zod.string(),
+  type: zod.enum(["GYM", "YOGA", "CLUB"]),
+  address: zod.string(),
+  city: zod.string(),
+  pincode: zod.string(),
+  contactName: zod.string().nullish(),
+  contactEmail: zod.string().nullish(),
+  contactPhone: zod.string().nullish(),
+  status: zod.enum(["DISCOVERED", "INVITED", "REGISTERED"]),
+  invitedAt: zod.coerce.date().nullish(),
+  registeredAt: zod.coerce.date().nullish(),
+  createdAt: zod.coerce.date(),
+});
+export const GetLeadsResponse = zod.array(GetLeadsResponseItem);
+
+/**
+ * @summary Add a new lead (admin + marketing only)
+ */
+export const CreateLeadBody = zod.object({
+  name: zod.string(),
+  type: zod.enum(["GYM", "YOGA", "CLUB"]),
+  address: zod.string(),
+  city: zod.string(),
+  pincode: zod.string(),
+  contactName: zod.string().optional(),
+  contactEmail: zod.string().optional(),
+  contactPhone: zod.string().optional(),
+});
+
+/**
+ * @summary Send marketing invite email to a lead
+ */
+export const InviteLeadParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const InviteLeadResponse = zod.object({
+  id: zod.string(),
+  name: zod.string(),
+  type: zod.enum(["GYM", "YOGA", "CLUB"]),
+  address: zod.string(),
+  city: zod.string(),
+  pincode: zod.string(),
+  contactName: zod.string().nullish(),
+  contactEmail: zod.string().nullish(),
+  contactPhone: zod.string().nullish(),
+  status: zod.enum(["DISCOVERED", "INVITED", "REGISTERED"]),
+  invitedAt: zod.coerce.date().nullish(),
+  registeredAt: zod.coerce.date().nullish(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Public partner self-registration form submission
+ */
+export const PartnerRegisterBody = zod.object({
+  facilityName: zod.string(),
+  ownerName: zod.string(),
+  email: zod.string(),
+  phone: zod.string(),
+  type: zod.enum(["GYM", "YOGA", "CLUB"]),
+  address: zod.string(),
+  city: zod.string(),
+  pincode: zod.string(),
+  refLeadId: zod.string().optional(),
+});
+
+export const PartnerRegisterResponse = zod.object({
+  ok: zod.boolean(),
 });

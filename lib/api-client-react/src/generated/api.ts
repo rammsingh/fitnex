@@ -29,7 +29,10 @@ import type {
   Facility,
   FacilityDetail,
   FacilityStats,
+  GetLeadsParams,
   HealthStatus,
+  Lead,
+  LeadCreateInput,
   LedgerEntry,
   ListBookingsParams,
   ListNotificationsParams,
@@ -39,6 +42,8 @@ import type {
   OtpVerifyBody,
   OwnerEarnings,
   PartnerNotification,
+  PartnerRegister200,
+  PartnerRegisterInput,
   Payout,
   RequestPayoutInput,
   ReserveBookingInput,
@@ -2587,4 +2592,354 @@ export const useMarkPayoutPaid = <
   TContext
 > => {
   return useMutation(getMarkPayoutPaidMutationOptions(options));
+};
+
+/**
+ * @summary List all leads (admin + marketing only)
+ */
+export const getGetLeadsUrl = (params?: GetLeadsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/leads?${stringifiedParams}`
+    : `/api/leads`;
+};
+
+export const getLeads = async (
+  params?: GetLeadsParams,
+  options?: RequestInit,
+): Promise<Lead[]> => {
+  return customFetch<Lead[]>(getGetLeadsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetLeadsQueryKey = (params?: GetLeadsParams) => {
+  return [`/api/leads`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetLeadsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getLeads>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetLeadsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getLeads>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetLeadsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getLeads>>> = ({
+    signal,
+  }) => getLeads(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getLeads>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetLeadsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getLeads>>
+>;
+export type GetLeadsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all leads (admin + marketing only)
+ */
+
+export function useGetLeads<
+  TData = Awaited<ReturnType<typeof getLeads>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetLeadsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getLeads>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetLeadsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Add a new lead (admin + marketing only)
+ */
+export const getCreateLeadUrl = () => {
+  return `/api/leads`;
+};
+
+export const createLead = async (
+  leadCreateInput: LeadCreateInput,
+  options?: RequestInit,
+): Promise<Lead> => {
+  return customFetch<Lead>(getCreateLeadUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(leadCreateInput),
+  });
+};
+
+export const getCreateLeadMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createLead>>,
+    TError,
+    { data: BodyType<LeadCreateInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createLead>>,
+  TError,
+  { data: BodyType<LeadCreateInput> },
+  TContext
+> => {
+  const mutationKey = ["createLead"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createLead>>,
+    { data: BodyType<LeadCreateInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createLead(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateLeadMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createLead>>
+>;
+export type CreateLeadMutationBody = BodyType<LeadCreateInput>;
+export type CreateLeadMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Add a new lead (admin + marketing only)
+ */
+export const useCreateLead = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createLead>>,
+    TError,
+    { data: BodyType<LeadCreateInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createLead>>,
+  TError,
+  { data: BodyType<LeadCreateInput> },
+  TContext
+> => {
+  return useMutation(getCreateLeadMutationOptions(options));
+};
+
+/**
+ * @summary Send marketing invite email to a lead
+ */
+export const getInviteLeadUrl = (id: string) => {
+  return `/api/leads/${id}/invite`;
+};
+
+export const inviteLead = async (
+  id: string,
+  options?: RequestInit,
+): Promise<Lead> => {
+  return customFetch<Lead>(getInviteLeadUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getInviteLeadMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof inviteLead>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof inviteLead>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["inviteLead"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof inviteLead>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return inviteLead(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type InviteLeadMutationResult = NonNullable<
+  Awaited<ReturnType<typeof inviteLead>>
+>;
+
+export type InviteLeadMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Send marketing invite email to a lead
+ */
+export const useInviteLead = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof inviteLead>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof inviteLead>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getInviteLeadMutationOptions(options));
+};
+
+/**
+ * @summary Public partner self-registration form submission
+ */
+export const getPartnerRegisterUrl = () => {
+  return `/api/partner-register`;
+};
+
+export const partnerRegister = async (
+  partnerRegisterInput: PartnerRegisterInput,
+  options?: RequestInit,
+): Promise<PartnerRegister200> => {
+  return customFetch<PartnerRegister200>(getPartnerRegisterUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(partnerRegisterInput),
+  });
+};
+
+export const getPartnerRegisterMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof partnerRegister>>,
+    TError,
+    { data: BodyType<PartnerRegisterInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof partnerRegister>>,
+  TError,
+  { data: BodyType<PartnerRegisterInput> },
+  TContext
+> => {
+  const mutationKey = ["partnerRegister"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof partnerRegister>>,
+    { data: BodyType<PartnerRegisterInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return partnerRegister(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PartnerRegisterMutationResult = NonNullable<
+  Awaited<ReturnType<typeof partnerRegister>>
+>;
+export type PartnerRegisterMutationBody = BodyType<PartnerRegisterInput>;
+export type PartnerRegisterMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Public partner self-registration form submission
+ */
+export const usePartnerRegister = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof partnerRegister>>,
+    TError,
+    { data: BodyType<PartnerRegisterInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof partnerRegister>>,
+  TError,
+  { data: BodyType<PartnerRegisterInput> },
+  TContext
+> => {
+  return useMutation(getPartnerRegisterMutationOptions(options));
 };

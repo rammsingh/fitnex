@@ -12,4 +12,8 @@ export type SearchFacilitiesParams = {
   lon: number;
   radiusKm?: number;
   type?: SearchFacilitiesType;
+  /**
+   * Filter by facility name (case-insensitive substring)
+   */
+  name?: string;
 };

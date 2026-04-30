@@ -35,15 +35,18 @@ router.get("/facilities/search", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const { lat, lon, radiusKm = 5, type } = parsed.data;
+  const { lat, lon, radiusKm = 5, type, name } = parsed.data;
 
   const all = type
     ? await db.select().from(facilitiesTable).where(eq(facilitiesTable.type, type))
     : await db.select().from(facilitiesTable);
 
+  const nameFilter = name ? name.toLowerCase() : null;
+
   const enriched = all
     .map((f) => ({ f, distanceKm: haversineKm(lat, lon, f.latitude, f.longitude) }))
     .filter((x) => x.distanceKm <= radiusKm)
+    .filter((x) => !nameFilter || x.f.name.toLowerCase().includes(nameFilter))
     .sort((a, b) => a.distanceKm - b.distanceKm)
     .map(({ f, distanceKm }) => facilityToDto(f, Math.round(distanceKm * 100) / 100));
 
