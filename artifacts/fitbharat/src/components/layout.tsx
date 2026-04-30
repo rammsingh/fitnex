@@ -1,6 +1,6 @@
 import { Link, useLocation } from "wouter";
 import { useGetMe, useLogout } from "@workspace/api-client-react";
-import { LogOut, MapPin, Wallet as WalletIcon, Calendar } from "lucide-react";
+import { LogOut, MapPin, Wallet as WalletIcon, Calendar, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export default function Layout({ children }: { children: React.ReactNode }) {
@@ -46,6 +46,12 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             >
               Wallet
             </Link>
+            <Link 
+              href="/admin" 
+              className={`transition-colors hover:text-primary ${location.startsWith('/admin') ? 'text-primary' : 'text-muted-foreground'}`}
+            >
+              Partner
+            </Link>
           </nav>
 
           <div className="flex items-center gap-4">
@@ -82,6 +88,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           <Link href="/wallet" className={`flex flex-col items-center gap-1 text-xs font-medium ${location === '/wallet' ? 'text-primary' : 'text-muted-foreground'}`}>
             <WalletIcon className="w-5 h-5" />
             Wallet
+          </Link>
+          <Link href="/admin" className={`flex flex-col items-center gap-1 text-xs font-medium ${location.startsWith('/admin') ? 'text-primary' : 'text-muted-foreground'}`}>
+            <Building2 className="w-5 h-5" />
+            Partner
           </Link>
         </div>
       </nav>

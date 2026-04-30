@@ -6,6 +6,8 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./adminFacility";
+export * from "./adminFacilityType";
 export * from "./authSession";
 export * from "./booking";
 export * from "./bookingStatus";
@@ -13,6 +15,9 @@ export * from "./bookingSummary";
 export * from "./bookingWithFacility";
 export * from "./bookingWithFacilityStatus";
 export * from "./checkinCode";
+export * from "./createFacilityInput";
+export * from "./createFacilityInputType";
+export * from "./createSlotInput";
 export * from "./errorResponse";
 export * from "./facility";
 export * from "./facilityDetail";

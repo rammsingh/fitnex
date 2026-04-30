@@ -17,11 +17,14 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  AdminFacility,
   AuthSession,
   Booking,
   BookingSummary,
   BookingWithFacility,
   CheckinCode,
+  CreateFacilityInput,
+  CreateSlotInput,
   ErrorResponse,
   Facility,
   FacilityDetail,
@@ -35,6 +38,7 @@ import type {
   OtpVerifyBody,
   ReserveBookingInput,
   SearchFacilitiesParams,
+  Slot,
   SuccessResponse,
   TopupBody,
   Wallet,
@@ -1504,3 +1508,422 @@ export function useGetBookingSummary<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary List facilities owned by the current user
+ */
+export const getListMyFacilitiesUrl = () => {
+  return `/api/admin/facilities`;
+};
+
+export const listMyFacilities = async (
+  options?: RequestInit,
+): Promise<AdminFacility[]> => {
+  return customFetch<AdminFacility[]>(getListMyFacilitiesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListMyFacilitiesQueryKey = () => {
+  return [`/api/admin/facilities`] as const;
+};
+
+export const getListMyFacilitiesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listMyFacilities>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listMyFacilities>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListMyFacilitiesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listMyFacilities>>
+  > = ({ signal }) => listMyFacilities({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listMyFacilities>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListMyFacilitiesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listMyFacilities>>
+>;
+export type ListMyFacilitiesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List facilities owned by the current user
+ */
+
+export function useListMyFacilities<
+  TData = Awaited<ReturnType<typeof listMyFacilities>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listMyFacilities>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListMyFacilitiesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Register a new facility owned by the current user
+ */
+export const getCreateFacilityUrl = () => {
+  return `/api/admin/facilities`;
+};
+
+export const createFacility = async (
+  createFacilityInput: CreateFacilityInput,
+  options?: RequestInit,
+): Promise<AdminFacility> => {
+  return customFetch<AdminFacility>(getCreateFacilityUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createFacilityInput),
+  });
+};
+
+export const getCreateFacilityMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createFacility>>,
+    TError,
+    { data: BodyType<CreateFacilityInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createFacility>>,
+  TError,
+  { data: BodyType<CreateFacilityInput> },
+  TContext
+> => {
+  const mutationKey = ["createFacility"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createFacility>>,
+    { data: BodyType<CreateFacilityInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createFacility(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateFacilityMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createFacility>>
+>;
+export type CreateFacilityMutationBody = BodyType<CreateFacilityInput>;
+export type CreateFacilityMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Register a new facility owned by the current user
+ */
+export const useCreateFacility = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createFacility>>,
+    TError,
+    { data: BodyType<CreateFacilityInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createFacility>>,
+  TError,
+  { data: BodyType<CreateFacilityInput> },
+  TContext
+> => {
+  return useMutation(getCreateFacilityMutationOptions(options));
+};
+
+/**
+ * @summary List all slots (past + future) for a facility I own
+ */
+export const getListFacilitySlotsUrl = (id: string) => {
+  return `/api/admin/facilities/${id}/slots`;
+};
+
+export const listFacilitySlots = async (
+  id: string,
+  options?: RequestInit,
+): Promise<Slot[]> => {
+  return customFetch<Slot[]>(getListFacilitySlotsUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListFacilitySlotsQueryKey = (id: string) => {
+  return [`/api/admin/facilities/${id}/slots`] as const;
+};
+
+export const getListFacilitySlotsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listFacilitySlots>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listFacilitySlots>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListFacilitySlotsQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listFacilitySlots>>
+  > = ({ signal }) => listFacilitySlots(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listFacilitySlots>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListFacilitySlotsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listFacilitySlots>>
+>;
+export type ListFacilitySlotsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all slots (past + future) for a facility I own
+ */
+
+export function useListFacilitySlots<
+  TData = Awaited<ReturnType<typeof listFacilitySlots>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listFacilitySlots>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListFacilitySlotsQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a new slot for a facility I own
+ */
+export const getCreateSlotUrl = (id: string) => {
+  return `/api/admin/facilities/${id}/slots`;
+};
+
+export const createSlot = async (
+  id: string,
+  createSlotInput: CreateSlotInput,
+  options?: RequestInit,
+): Promise<Slot> => {
+  return customFetch<Slot>(getCreateSlotUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createSlotInput),
+  });
+};
+
+export const getCreateSlotMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createSlot>>,
+    TError,
+    { id: string; data: BodyType<CreateSlotInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createSlot>>,
+  TError,
+  { id: string; data: BodyType<CreateSlotInput> },
+  TContext
+> => {
+  const mutationKey = ["createSlot"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createSlot>>,
+    { id: string; data: BodyType<CreateSlotInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return createSlot(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateSlotMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createSlot>>
+>;
+export type CreateSlotMutationBody = BodyType<CreateSlotInput>;
+export type CreateSlotMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a new slot for a facility I own
+ */
+export const useCreateSlot = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createSlot>>,
+    TError,
+    { id: string; data: BodyType<CreateSlotInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createSlot>>,
+  TError,
+  { id: string; data: BodyType<CreateSlotInput> },
+  TContext
+> => {
+  return useMutation(getCreateSlotMutationOptions(options));
+};
+
+/**
+ * @summary Delete a slot I own (only if no active bookings)
+ */
+export const getDeleteSlotUrl = (id: string) => {
+  return `/api/admin/slots/${id}`;
+};
+
+export const deleteSlot = async (
+  id: string,
+  options?: RequestInit,
+): Promise<SuccessResponse> => {
+  return customFetch<SuccessResponse>(getDeleteSlotUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteSlotMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteSlot>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteSlot>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["deleteSlot"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteSlot>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteSlot(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteSlotMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteSlot>>
+>;
+
+export type DeleteSlotMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Delete a slot I own (only if no active bookings)
+ */
+export const useDeleteSlot = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteSlot>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteSlot>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getDeleteSlotMutationOptions(options));
+};

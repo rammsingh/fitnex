@@ -395,3 +395,119 @@ export const GetBookingSummaryResponse = zod.object({
     })
     .nullish(),
 });
+
+/**
+ * @summary List facilities owned by the current user
+ */
+export const ListMyFacilitiesResponseItem = zod.object({
+  id: zod.string(),
+  name: zod.string(),
+  type: zod.enum(["GYM", "YOGA"]),
+  address: zod.string(),
+  city: zod.string(),
+  latitude: zod.number(),
+  longitude: zod.number(),
+  baseCreditCost: zod.number(),
+  rating: zod.number(),
+  amenities: zod.array(zod.string()),
+  imageUrl: zod.string(),
+  slotsCount: zod.number(),
+  upcomingSlotsCount: zod.number(),
+  bookingsCount: zod.number(),
+});
+export const ListMyFacilitiesResponse = zod.array(ListMyFacilitiesResponseItem);
+
+/**
+ * @summary Register a new facility owned by the current user
+ */
+export const createFacilityBodyNameMin = 2;
+
+export const createFacilityBodyAddressMin = 3;
+
+export const createFacilityBodyCityMin = 2;
+
+export const createFacilityBodyBaseCreditCostMin = 10;
+
+export const CreateFacilityBody = zod.object({
+  name: zod.string().min(createFacilityBodyNameMin),
+  type: zod.enum(["GYM", "YOGA"]),
+  address: zod.string().min(createFacilityBodyAddressMin),
+  city: zod.string().min(createFacilityBodyCityMin),
+  latitude: zod.number(),
+  longitude: zod.number(),
+  baseCreditCost: zod.number().min(createFacilityBodyBaseCreditCostMin),
+  amenities: zod.array(zod.string()),
+  imageUrl: zod.string(),
+});
+
+export const CreateFacilityResponse = zod.object({
+  id: zod.string(),
+  name: zod.string(),
+  type: zod.enum(["GYM", "YOGA"]),
+  address: zod.string(),
+  city: zod.string(),
+  latitude: zod.number(),
+  longitude: zod.number(),
+  baseCreditCost: zod.number(),
+  rating: zod.number(),
+  amenities: zod.array(zod.string()),
+  imageUrl: zod.string(),
+  slotsCount: zod.number(),
+  upcomingSlotsCount: zod.number(),
+  bookingsCount: zod.number(),
+});
+
+/**
+ * @summary List all slots (past + future) for a facility I own
+ */
+export const ListFacilitySlotsParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const ListFacilitySlotsResponseItem = zod.object({
+  id: zod.string(),
+  facilityId: zod.string(),
+  startTime: zod.coerce.date(),
+  endTime: zod.coerce.date(),
+  totalCapacity: zod.number(),
+  currentOccupancy: zod.number(),
+  creditCost: zod.number(),
+});
+export const ListFacilitySlotsResponse = zod.array(
+  ListFacilitySlotsResponseItem,
+);
+
+/**
+ * @summary Create a new slot for a facility I own
+ */
+export const CreateSlotParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const CreateSlotBody = zod.object({
+  startTime: zod.coerce.date(),
+  endTime: zod.coerce.date(),
+  totalCapacity: zod.number().min(1),
+  creditCost: zod.number().min(1),
+});
+
+export const CreateSlotResponse = zod.object({
+  id: zod.string(),
+  facilityId: zod.string(),
+  startTime: zod.coerce.date(),
+  endTime: zod.coerce.date(),
+  totalCapacity: zod.number(),
+  currentOccupancy: zod.number(),
+  creditCost: zod.number(),
+});
+
+/**
+ * @summary Delete a slot I own (only if no active bookings)
+ */
+export const DeleteSlotParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const DeleteSlotResponse = zod.object({
+  ok: zod.boolean(),
+});

@@ -13,6 +13,7 @@ import WalletPage from "@/pages/wallet";
 import BookingsPage from "@/pages/bookings";
 import BookingDetail from "@/pages/booking-detail";
 import FacilityDetail from "@/pages/facility";
+import AdminPage from "@/pages/admin";
 import Layout from "@/components/layout";
 
 const queryClient = new QueryClient();
@@ -57,6 +58,7 @@ function Router() {
       <Route path="/wallet" component={() => <ProtectedRoute component={WalletPage} />} />
       <Route path="/bookings" component={() => <ProtectedRoute component={BookingsPage} />} />
       <Route path="/bookings/:id" component={(props: any) => <ProtectedRoute component={BookingDetail} {...props} />} />
+      <Route path="/admin" component={() => <ProtectedRoute component={AdminPage} />} />
       <Route component={NotFound} />
     </Switch>
   );

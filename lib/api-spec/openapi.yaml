@@ -385,6 +385,107 @@ paths:
               schema:
                 $ref: "#/components/schemas/BookingSummary"
 
+  /admin/facilities:
+    get:
+      operationId: listMyFacilities
+      tags: [admin]
+      summary: List facilities owned by the current user
+      responses:
+        "200":
+          description: My facilities
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminFacility"
+    post:
+      operationId: createFacility
+      tags: [admin]
+      summary: Register a new facility owned by the current user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFacilityInput"
+      responses:
+        "200":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminFacility"
+
+  /admin/facilities/{id}/slots:
+    get:
+      operationId: listFacilitySlots
+      tags: [admin]
+      summary: List all slots (past + future) for a facility I own
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Slots
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Slot"
+    post:
+      operationId: createSlot
+      tags: [admin]
+      summary: Create a new slot for a facility I own
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSlotInput"
+      responses:
+        "200":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Slot"
+
+  /admin/slots/{id}:
+    delete:
+      operationId: deleteSlot
+      tags: [admin]
+      summary: Delete a slot I own (only if no active bookings)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+        "400":
+          description: Cannot delete (has bookings)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -674,3 +775,91 @@ components:
           $ref: "#/components/schemas/BookingWithFacility"
           nullable: true
       required: [upcomingCount, attendedCount, cancelledCount, creditsSpentThisMonth]
+
+    AdminFacility:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+          enum: [GYM, YOGA]
+        address:
+          type: string
+        city:
+          type: string
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        baseCreditCost:
+          type: integer
+        rating:
+          type: number
+          format: double
+        amenities:
+          type: array
+          items:
+            type: string
+        imageUrl:
+          type: string
+        slotsCount:
+          type: integer
+        upcomingSlotsCount:
+          type: integer
+        bookingsCount:
+          type: integer
+      required: [id, name, type, address, city, latitude, longitude, baseCreditCost, rating, amenities, imageUrl, slotsCount, upcomingSlotsCount, bookingsCount]
+
+    CreateFacilityInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+        type:
+          type: string
+          enum: [GYM, YOGA]
+        address:
+          type: string
+          minLength: 3
+        city:
+          type: string
+          minLength: 2
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        baseCreditCost:
+          type: integer
+          minimum: 10
+        amenities:
+          type: array
+          items:
+            type: string
+        imageUrl:
+          type: string
+      required: [name, type, address, city, latitude, longitude, baseCreditCost, amenities, imageUrl]
+
+    CreateSlotInput:
+      type: object
+      properties:
+        startTime:
+          type: string
+          format: date-time
+        endTime:
+          type: string
+          format: date-time
+        totalCapacity:
+          type: integer
+          minimum: 1
+        creditCost:
+          type: integer
+          minimum: 1
+      required: [startTime, endTime, totalCapacity, creditCost]

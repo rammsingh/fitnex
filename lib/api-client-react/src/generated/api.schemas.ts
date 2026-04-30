@@ -185,6 +185,64 @@ export interface BookingSummary {
   nextBooking?: BookingWithFacility | null;
 }
 
+export type AdminFacilityType =
+  (typeof AdminFacilityType)[keyof typeof AdminFacilityType];
+
+export const AdminFacilityType = {
+  GYM: "GYM",
+  YOGA: "YOGA",
+} as const;
+
+export interface AdminFacility {
+  id: string;
+  name: string;
+  type: AdminFacilityType;
+  address: string;
+  city: string;
+  latitude: number;
+  longitude: number;
+  baseCreditCost: number;
+  rating: number;
+  amenities: string[];
+  imageUrl: string;
+  slotsCount: number;
+  upcomingSlotsCount: number;
+  bookingsCount: number;
+}
+
+export type CreateFacilityInputType =
+  (typeof CreateFacilityInputType)[keyof typeof CreateFacilityInputType];
+
+export const CreateFacilityInputType = {
+  GYM: "GYM",
+  YOGA: "YOGA",
+} as const;
+
+export interface CreateFacilityInput {
+  /** @minLength 2 */
+  name: string;
+  type: CreateFacilityInputType;
+  /** @minLength 3 */
+  address: string;
+  /** @minLength 2 */
+  city: string;
+  latitude: number;
+  longitude: number;
+  /** @minimum 10 */
+  baseCreditCost: number;
+  amenities: string[];
+  imageUrl: string;
+}
+
+export interface CreateSlotInput {
+  startTime: string;
+  endTime: string;
+  /** @minimum 1 */
+  totalCapacity: number;
+  /** @minimum 1 */
+  creditCost: number;
+}
+
 export type SearchFacilitiesParams = {
   lat: number;
   lon: number;
