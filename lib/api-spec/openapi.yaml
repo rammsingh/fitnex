@@ -486,6 +486,73 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /admin/notifications:
+    get:
+      operationId: listNotifications
+      tags: [admin]
+      summary: Partner inbox — list notifications (newest first)
+      parameters:
+        - name: unreadOnly
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: Notifications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PartnerNotification"
+
+  /admin/notifications/unread-count:
+    get:
+      operationId: getUnreadCount
+      tags: [admin]
+      summary: Count of unread notifications for the partner badge
+      responses:
+        "200":
+          description: Count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnreadCountResponse"
+
+  /admin/notifications/read-all:
+    post:
+      operationId: markAllRead
+      tags: [admin]
+      summary: Mark all notifications as read
+      responses:
+        "200":
+          description: Marked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /admin/notifications/{id}/read:
+    post:
+      operationId: markNotificationRead
+      tags: [admin]
+      summary: Mark a single notification as read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Marked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerNotification"
+
   /admin/earnings:
     get:
       operationId: getOwnerEarnings
@@ -1023,3 +1090,33 @@ components:
           type: integer
           minimum: 1
       required: [amountCredits]
+
+    PartnerNotification:
+      type: object
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        type:
+          type: string
+          enum: [BOOKING_NEW, BOOKING_CANCELLED, PAYOUT_REQUESTED, PAYOUT_PAID]
+        title:
+          type: string
+        body:
+          type: string
+        readAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, userId, type, title, body, createdAt]
+
+    UnreadCountResponse:
+      type: object
+      properties:
+        count:
+          type: integer
+      required: [count]

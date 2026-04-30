@@ -2,6 +2,7 @@ import { Link, useLocation } from "wouter";
 import { useGetMe, useLogout } from "@workspace/api-client-react";
 import { LogOut, MapPin, Wallet as WalletIcon, Calendar, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import NotificationBell from "@/components/notification-bell";
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const [location, setLocation] = useLocation();
@@ -54,7 +55,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             </Link>
           </nav>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2">
             {data?.wallet && (
               <Link href="/wallet">
                 <div className="flex items-center gap-2 bg-primary/10 text-primary px-3 py-1.5 rounded-full font-bold">
@@ -63,6 +64,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 </div>
               </Link>
             )}
+            <NotificationBell />
             <Button variant="ghost" size="icon" onClick={handleLogout} className="hidden md:flex">
               <LogOut className="w-5 h-5" />
             </Button>

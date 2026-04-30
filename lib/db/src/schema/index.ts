@@ -6,3 +6,4 @@ export * from "./bookings";
 export * from "./creditLedger";
 export * from "./sessions";
 export * from "./payouts";
+export * from "./notifications";

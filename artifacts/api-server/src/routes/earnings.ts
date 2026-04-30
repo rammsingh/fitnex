@@ -15,6 +15,7 @@ import {
   MarkPayoutPaidResponse,
 } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/session";
+import { createNotification } from "../lib/notify";
 
 const router: IRouter = Router();
 
@@ -166,6 +167,15 @@ router.post("/admin/payouts", requireAuth, async (req, res): Promise<void> => {
     })
     .returning();
 
+  // Notify the partner that their payout is pending
+  createNotification({
+    userId,
+    type: "PAYOUT_REQUESTED",
+    title: "Payout request received",
+    body: `Your payout of ₹${parsed.data.amountCredits.toLocaleString("en-IN")} is pending settlement (2–3 business days).`,
+    metadata: { payoutId: payout.id, amountCredits: payout.amountCredits },
+  }).catch(() => {});
+
   res.json(RequestPayoutResponse.parse(payoutDto(payout)));
 });
 
@@ -195,6 +205,15 @@ router.post("/admin/payouts/:id/mark-paid", requireAuth, async (req, res): Promi
     .set({ status: "PAID", paidAt: new Date(), reference })
     .where(eq(payoutsTable.id, id))
     .returning();
+
+  // Notify the partner that their payout was settled
+  createNotification({
+    userId,
+    type: "PAYOUT_PAID",
+    title: "Payout settled",
+    body: `₹${updated.amountCredits.toLocaleString("en-IN")} has been credited to your account (ref: ${reference}).`,
+    metadata: { payoutId: updated.id, amountCredits: updated.amountCredits, reference },
+  }).catch(() => {});
 
   res.json(MarkPayoutPaidResponse.parse(payoutDto(updated)));
 });

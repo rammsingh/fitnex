@@ -1,27 +1,106 @@
-# Workspace
+# FitBharat — RKS GYM
 
 ## Overview
 
-pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
+Full-stack fitness aggregator MVP. Users buy "Bharat Credits" (1 INR = 1 credit), discover nearby gyms/yoga studios on a map, atomically book slots, view wallet/ledger, and check in via rotating mock TOTP QR. Gym partners can list their facilities, manage slots, track earnings, request payouts, and receive in-app notifications.
 
 ## Stack
 
 - **Monorepo tool**: pnpm workspaces
-- **Node.js version**: 24
-- **Package manager**: pnpm
-- **TypeScript version**: 5.9
-- **API framework**: Express 5
-- **Database**: PostgreSQL + Drizzle ORM
-- **Validation**: Zod (`zod/v4`), `drizzle-zod`
-- **API codegen**: Orval (from OpenAPI spec)
-- **Build**: esbuild (CJS bundle)
+- **Node.js**: 24
+- **API**: Express 5 + Zod validation + Orval codegen from OpenAPI spec
+- **Database**: PostgreSQL + Drizzle ORM (schema-push workflow)
+- **Frontend**: React + Vite + Tailwind + shadcn/ui + Leaflet map + react-leaflet
+- **Auth**: Mock OTP (always `123456`) with cookie session (`fb_session`, 30d TTL)
+- **Build**: esbuild (api-server), Vite (web)
+
+## DB Schema (lib/db/src/schema/)
+
+| Table | Purpose |
+|---|---|
+| users | Phone-based accounts |
+| wallets | balance + bonusBalance per user |
+| credit_ledger | TOPUP / BOOKING / REFUND / BONUS entries |
+| facilities | Gyms & yoga studios with ownerId for partner |
+| slots | Bookable time windows per facility |
+| bookings | Atomic reservations with credit deduction |
+| sessions | Cookie session store |
+| payouts | Partner payout requests + settlement |
+| notifications | In-app partner inbox events |
+
+## API Routes (all under /api)
+
+### Auth
+- `POST /auth/otp/request` — send mock OTP
+- `POST /auth/otp/verify` — verify OTP, create session, 100-credit welcome bonus
+- `POST /auth/logout`
+- `GET /me`
+
+### Wallet
+- `GET /wallet`
+- `POST /wallet/topup` — `{ amountInr }` → credits
+- `GET /wallet/ledger`
+
+### Facilities (public)
+- `GET /facilities/search?lat&lon&radiusKm&type` — Haversine 5km search
+- `GET /facilities/featured`
+- `GET /facilities/stats`
+- `GET /facilities/:id`
+
+### Bookings
+- `POST /bookings/reserve` — atomic: row-locks slot + wallet
+- `GET /bookings`, `GET /bookings/summary`
+- `GET /bookings/:id`
+- `POST /bookings/:id/cancel` — refunds credits
+- `GET /bookings/:id/checkin` — rotating 30s mock TOTP code
+
+### Partner Admin
+- `GET/POST /admin/facilities`
+- `GET/POST /admin/facilities/:id/slots`
+- `DELETE /admin/slots/:id`
+- `GET /admin/earnings`
+- `GET/POST /admin/payouts`
+- `POST /admin/payouts/:id/mark-paid`
+- `GET /admin/notifications`, `GET /admin/notifications/unread-count`
+- `POST /admin/notifications/read-all`, `POST /admin/notifications/:id/read`
+
+## Frontend Pages (/artifacts/fitbharat/src/pages/)
+
+| Route | Page |
+|---|---|
+| /login | Phone + OTP sign-in |
+| / | Map discovery (Leaflet) with GYM/YOGA filter |
+| /facility/:id | Detail + slot booking |
+| /wallet | Balance, top-up, ledger |
+| /bookings | List with status filters + summary stats |
+| /bookings/:id | Detail + rotating QR check-in + cancel |
+| /admin | Partner dashboard (tabs: Facilities & Slots / Earnings & Payouts) |
+
+## Notification Events
+
+| Type | Trigger |
+|---|---|
+| BOOKING_NEW | Someone books a slot at partner's facility |
+| BOOKING_CANCELLED | A booking is cancelled |
+| PAYOUT_REQUESTED | Partner requests payout |
+| PAYOUT_PAID | Ops marks payout as settled |
 
 ## Key Commands
 
-- `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- `pnpm --filter @workspace/api-server run dev` — run API server locally
+```
+pnpm --filter @workspace/db run push         # Apply schema changes
+pnpm --filter @workspace/api-spec run codegen # Regenerate Zod + React Query hooks
+pnpm run typecheck:libs                      # Build composite libs
+pnpm --filter @workspace/api-server run typecheck
+pnpm --filter @workspace/fitbharat run typecheck
+pnpm --filter @workspace/scripts exec tsx src/seedFitBharat.ts  # Seed DB
+```
 
-See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.
+## Business Rules
+
+- Welcome bonus: 100 credits on first login
+- Booking: deducts bonus credits first, then balance; atomically with row locks
+- Cancel: full refund to balance (not bonus)
+- Payout: only available = earned − paid_out − pending; 1 credit = ₹1
+- Check-in code: HMAC-SHA1 of `bookingId:counter` over 30s windows
+- Map default: Bengaluru (12.9716, 77.5946), radius 5km

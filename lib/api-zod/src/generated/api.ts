@@ -513,6 +513,71 @@ export const DeleteSlotResponse = zod.object({
 });
 
 /**
+ * @summary Partner inbox — list notifications (newest first)
+ */
+export const listNotificationsQueryUnreadOnlyDefault = false;
+
+export const ListNotificationsQueryParams = zod.object({
+  unreadOnly: zod.coerce
+    .boolean()
+    .default(listNotificationsQueryUnreadOnlyDefault),
+});
+
+export const ListNotificationsResponseItem = zod.object({
+  id: zod.string(),
+  userId: zod.string(),
+  type: zod.enum([
+    "BOOKING_NEW",
+    "BOOKING_CANCELLED",
+    "PAYOUT_REQUESTED",
+    "PAYOUT_PAID",
+  ]),
+  title: zod.string(),
+  body: zod.string(),
+  readAt: zod.coerce.date().nullish(),
+  createdAt: zod.coerce.date(),
+});
+export const ListNotificationsResponse = zod.array(
+  ListNotificationsResponseItem,
+);
+
+/**
+ * @summary Count of unread notifications for the partner badge
+ */
+export const GetUnreadCountResponse = zod.object({
+  count: zod.number(),
+});
+
+/**
+ * @summary Mark all notifications as read
+ */
+export const MarkAllReadResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
+ * @summary Mark a single notification as read
+ */
+export const MarkNotificationReadParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const MarkNotificationReadResponse = zod.object({
+  id: zod.string(),
+  userId: zod.string(),
+  type: zod.enum([
+    "BOOKING_NEW",
+    "BOOKING_CANCELLED",
+    "PAYOUT_REQUESTED",
+    "PAYOUT_PAID",
+  ]),
+  title: zod.string(),
+  body: zod.string(),
+  readAt: zod.coerce.date().nullish(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
  * @summary Aggregate earnings across the partner's facilities
  */
 export const GetOwnerEarningsResponse = zod.object({

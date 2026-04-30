@@ -19,6 +19,7 @@ import {
   GetBookingSummaryResponse,
 } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/session";
+import { notifyFacilityOwnerForBooking } from "../lib/notify";
 import crypto from "crypto";
 
 const router: IRouter = Router();
@@ -123,6 +124,13 @@ router.post("/bookings/reserve", requireAuth, async (req, res): Promise<void> =>
 
       return booking;
     });
+
+    // Fire-and-forget: notify the facility owner of the new booking
+    notifyFacilityOwnerForBooking(result.slotId, "BOOKING_NEW", {
+      bookerName: req.user!.fullName,
+      creditsCharged: result.creditsCharged,
+      startTime: new Date(result.createdAt),
+    }).catch(() => {});
 
     res.json(
       ReserveBookingResponse.parse({
@@ -317,6 +325,13 @@ router.post("/bookings/:id/cancel", requireAuth, async (req, res): Promise<void>
       res.status(404).json({ error: "Booking not found" });
       return;
     }
+
+    // Fire-and-forget: notify facility owner of cancellation
+    notifyFacilityOwnerForBooking(row.slot.id, "BOOKING_CANCELLED", {
+      creditsCharged: row.booking.creditsCharged,
+      startTime: new Date(row.slot.startTime),
+    }).catch(() => {});
+
     res.json(CancelBookingResponse.parse(bookingWithFacilityDto(row)));
   } catch (err) {
     const message = err instanceof Error ? err.message : "Cancel failed";

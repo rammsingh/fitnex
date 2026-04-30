@@ -299,6 +299,30 @@ export interface RequestPayoutInput {
   amountCredits: number;
 }
 
+export type PartnerNotificationType =
+  (typeof PartnerNotificationType)[keyof typeof PartnerNotificationType];
+
+export const PartnerNotificationType = {
+  BOOKING_NEW: "BOOKING_NEW",
+  BOOKING_CANCELLED: "BOOKING_CANCELLED",
+  PAYOUT_REQUESTED: "PAYOUT_REQUESTED",
+  PAYOUT_PAID: "PAYOUT_PAID",
+} as const;
+
+export interface PartnerNotification {
+  id: string;
+  userId: string;
+  type: PartnerNotificationType;
+  title: string;
+  body: string;
+  readAt?: string | null;
+  createdAt: string;
+}
+
+export interface UnreadCountResponse {
+  count: number;
+}
+
 export type SearchFacilitiesParams = {
   lat: number;
   lon: number;
@@ -327,3 +351,7 @@ export const ListBookingsStatus = {
   CANCELLED: "CANCELLED",
   ALL: "ALL",
 } as const;
+
+export type ListNotificationsParams = {
+  unreadOnly?: boolean;
+};
