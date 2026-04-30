@@ -7,6 +7,7 @@ import bookingsRouter from "./bookings";
 import adminRouter from "./admin";
 import earningsRouter from "./earnings";
 import notificationsRouter from "./notifications";
+import adminPanelRouter from "./adminPanel";
 
 const router: IRouter = Router();
 
@@ -18,5 +19,6 @@ router.use(bookingsRouter);
 router.use(adminRouter);
 router.use(earningsRouter);
 router.use(notificationsRouter);
+router.use(adminPanelRouter);
 
 export default router;

@@ -14,6 +14,8 @@ import BookingsPage from "@/pages/bookings";
 import BookingDetail from "@/pages/booking-detail";
 import FacilityDetail from "@/pages/facility";
 import AdminPage from "@/pages/admin";
+import AdminPanelPage from "@/pages/admin-panel";
+import MarketingPage from "@/pages/marketing";
 import Layout from "@/components/layout";
 
 const queryClient = new QueryClient();
@@ -59,6 +61,8 @@ function Router() {
       <Route path="/bookings" component={() => <ProtectedRoute component={BookingsPage} />} />
       <Route path="/bookings/:id" component={(props: any) => <ProtectedRoute component={BookingDetail} {...props} />} />
       <Route path="/admin" component={() => <ProtectedRoute component={AdminPage} />} />
+      <Route path="/admin-panel" component={() => <ProtectedRoute component={AdminPanelPage} />} />
+      <Route path="/marketing" component={() => <ProtectedRoute component={MarketingPage} />} />
       <Route component={NotFound} />
     </Switch>
   );

@@ -1120,3 +1120,29 @@ components:
         count:
           type: integer
       required: [count]
+
+    PlatformStats:
+      type: object
+      properties:
+        creditsSold:
+          type: integer
+          description: Total credits purchased via top-up
+        creditsRealized:
+          type: integer
+          description: Credits actually spent on bookings
+        creditsRefunded:
+          type: integer
+          description: Credits refunded from cancellations
+        creditsBonus:
+          type: integer
+          description: Welcome/promo bonus credits issued
+        activeUsers:
+          type: integer
+        totalBookings:
+          type: integer
+        totalFacilities:
+          type: integer
+        conversionRate:
+          type: number
+          description: creditsRealized / creditsSold ratio
+      required: [creditsSold, creditsRealized, creditsRefunded, creditsBonus, activeUsers, totalBookings, totalFacilities, conversionRate]
