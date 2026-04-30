@@ -511,3 +511,78 @@ export const DeleteSlotParams = zod.object({
 export const DeleteSlotResponse = zod.object({
   ok: zod.boolean(),
 });
+
+/**
+ * @summary Aggregate earnings across the partner's facilities
+ */
+export const GetOwnerEarningsResponse = zod.object({
+  totalCredits: zod.number(),
+  thisMonthCredits: zod.number(),
+  lifetimeBookings: zod.number(),
+  availableForPayout: zod.number(),
+  paidOutCredits: zod.number(),
+  pendingPayoutCredits: zod.number(),
+  perFacility: zod.array(
+    zod.object({
+      facilityId: zod.string(),
+      facilityName: zod.string(),
+      facilityType: zod.enum(["GYM", "YOGA"]),
+      totalCredits: zod.number(),
+      thisMonthCredits: zod.number(),
+      bookingsCount: zod.number(),
+    }),
+  ),
+  monthly: zod.array(
+    zod.object({
+      month: zod.string(),
+      credits: zod.number(),
+      bookings: zod.number(),
+    }),
+  ),
+});
+
+/**
+ * @summary Payout history (most recent first)
+ */
+export const ListPayoutsResponseItem = zod.object({
+  id: zod.string(),
+  amountCredits: zod.number(),
+  status: zod.enum(["PENDING", "PAID", "FAILED"]),
+  reference: zod.string().nullish(),
+  requestedAt: zod.coerce.date(),
+  paidAt: zod.coerce.date().nullish(),
+});
+export const ListPayoutsResponse = zod.array(ListPayoutsResponseItem);
+
+/**
+ * @summary Request a payout for unpaid earnings
+ */
+
+export const RequestPayoutBody = zod.object({
+  amountCredits: zod.number().min(1),
+});
+
+export const RequestPayoutResponse = zod.object({
+  id: zod.string(),
+  amountCredits: zod.number(),
+  status: zod.enum(["PENDING", "PAID", "FAILED"]),
+  reference: zod.string().nullish(),
+  requestedAt: zod.coerce.date(),
+  paidAt: zod.coerce.date().nullish(),
+});
+
+/**
+ * @summary (Mock) Mark a pending payout as paid (simulates partner ops settlement)
+ */
+export const MarkPayoutPaidParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const MarkPayoutPaidResponse = zod.object({
+  id: zod.string(),
+  amountCredits: zod.number(),
+  status: zod.enum(["PENDING", "PAID", "FAILED"]),
+  reference: zod.string().nullish(),
+  requestedAt: zod.coerce.date(),
+  paidAt: zod.coerce.date().nullish(),
+});

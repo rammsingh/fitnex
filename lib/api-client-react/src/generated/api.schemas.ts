@@ -243,6 +243,62 @@ export interface CreateSlotInput {
   creditCost: number;
 }
 
+export type FacilityEarningsFacilityType =
+  (typeof FacilityEarningsFacilityType)[keyof typeof FacilityEarningsFacilityType];
+
+export const FacilityEarningsFacilityType = {
+  GYM: "GYM",
+  YOGA: "YOGA",
+} as const;
+
+export interface FacilityEarnings {
+  facilityId: string;
+  facilityName: string;
+  facilityType: FacilityEarningsFacilityType;
+  totalCredits: number;
+  thisMonthCredits: number;
+  bookingsCount: number;
+}
+
+export interface MonthlyEarnings {
+  month: string;
+  credits: number;
+  bookings: number;
+}
+
+export interface OwnerEarnings {
+  totalCredits: number;
+  thisMonthCredits: number;
+  lifetimeBookings: number;
+  availableForPayout: number;
+  paidOutCredits: number;
+  pendingPayoutCredits: number;
+  perFacility: FacilityEarnings[];
+  monthly: MonthlyEarnings[];
+}
+
+export type PayoutStatus = (typeof PayoutStatus)[keyof typeof PayoutStatus];
+
+export const PayoutStatus = {
+  PENDING: "PENDING",
+  PAID: "PAID",
+  FAILED: "FAILED",
+} as const;
+
+export interface Payout {
+  id: string;
+  amountCredits: number;
+  status: PayoutStatus;
+  reference?: string | null;
+  requestedAt: string;
+  paidAt?: string | null;
+}
+
+export interface RequestPayoutInput {
+  /** @minimum 1 */
+  amountCredits: number;
+}
+
 export type SearchFacilitiesParams = {
   lat: number;
   lon: number;

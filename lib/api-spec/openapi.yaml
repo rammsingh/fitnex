@@ -486,6 +486,82 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /admin/earnings:
+    get:
+      operationId: getOwnerEarnings
+      tags: [admin]
+      summary: Aggregate earnings across the partner's facilities
+      responses:
+        "200":
+          description: Earnings summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerEarnings"
+
+  /admin/payouts:
+    get:
+      operationId: listPayouts
+      tags: [admin]
+      summary: Payout history (most recent first)
+      responses:
+        "200":
+          description: Payouts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Payout"
+    post:
+      operationId: requestPayout
+      tags: [admin]
+      summary: Request a payout for unpaid earnings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RequestPayoutInput"
+      responses:
+        "200":
+          description: Payout requested
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payout"
+        "400":
+          description: Invalid amount or insufficient balance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/payouts/{id}/mark-paid:
+    post:
+      operationId: markPayoutPaid
+      tags: [admin]
+      summary: (Mock) Mark a pending payout as paid (simulates partner ops settlement)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Marked paid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payout"
+        "400":
+          description: Not pending
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -863,3 +939,87 @@ components:
           type: integer
           minimum: 1
       required: [startTime, endTime, totalCapacity, creditCost]
+
+    OwnerEarnings:
+      type: object
+      properties:
+        totalCredits:
+          type: integer
+        thisMonthCredits:
+          type: integer
+        lifetimeBookings:
+          type: integer
+        availableForPayout:
+          type: integer
+        paidOutCredits:
+          type: integer
+        pendingPayoutCredits:
+          type: integer
+        perFacility:
+          type: array
+          items:
+            $ref: "#/components/schemas/FacilityEarnings"
+        monthly:
+          type: array
+          items:
+            $ref: "#/components/schemas/MonthlyEarnings"
+      required: [totalCredits, thisMonthCredits, lifetimeBookings, availableForPayout, paidOutCredits, pendingPayoutCredits, perFacility, monthly]
+
+    FacilityEarnings:
+      type: object
+      properties:
+        facilityId:
+          type: string
+        facilityName:
+          type: string
+        facilityType:
+          type: string
+          enum: [GYM, YOGA]
+        totalCredits:
+          type: integer
+        thisMonthCredits:
+          type: integer
+        bookingsCount:
+          type: integer
+      required: [facilityId, facilityName, facilityType, totalCredits, thisMonthCredits, bookingsCount]
+
+    MonthlyEarnings:
+      type: object
+      properties:
+        month:
+          type: string
+        credits:
+          type: integer
+        bookings:
+          type: integer
+      required: [month, credits, bookings]
+
+    Payout:
+      type: object
+      properties:
+        id:
+          type: string
+        amountCredits:
+          type: integer
+        status:
+          type: string
+          enum: [PENDING, PAID, FAILED]
+        reference:
+          type: string
+          nullable: true
+        requestedAt:
+          type: string
+          format: date-time
+        paidAt:
+          type: string
+          format: date-time
+          nullable: true
+      required: [id, amountCredits, status, requestedAt]
+
+    RequestPayoutInput:
+      type: object
+      properties:
+        amountCredits:
+          type: integer
+          minimum: 1
+      required: [amountCredits]

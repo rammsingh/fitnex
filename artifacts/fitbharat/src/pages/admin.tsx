@@ -36,6 +36,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import EarningsTab from "@/components/earnings-tab";
 import { useToast } from "@/hooks/use-toast";
 import {
   Building2,
@@ -430,12 +432,48 @@ export default function AdminPage() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Partner Dashboard</h1>
           <p className="text-muted-foreground mt-1">
-            Manage your FitBharat-listed facilities and session slots.
+            Manage your FitBharat-listed facilities, slots, and payouts.
           </p>
         </div>
         <NewFacilityDialog onCreated={() => facilitiesQuery.refetch()} />
       </div>
 
+      <Tabs defaultValue="facilities">
+        <TabsList>
+          <TabsTrigger value="facilities">Facilities & Slots</TabsTrigger>
+          <TabsTrigger value="earnings">Earnings & Payouts</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="facilities" className="space-y-6 mt-4">
+          <FacilitiesContent
+            facilitiesQuery={facilitiesQuery}
+            facilities={facilities}
+            expanded={expanded}
+            setExpanded={setExpanded}
+          />
+        </TabsContent>
+
+        <TabsContent value="earnings" className="mt-4">
+          <EarningsTab />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+function FacilitiesContent({
+  facilitiesQuery,
+  facilities,
+  expanded,
+  setExpanded,
+}: {
+  facilitiesQuery: ReturnType<typeof useListMyFacilities>;
+  facilities: NonNullable<ReturnType<typeof useListMyFacilities>["data"]>;
+  expanded: string | null;
+  setExpanded: (v: string | null) => void;
+}) {
+  return (
+    <>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
@@ -548,6 +586,6 @@ export default function AdminPage() {
           })}
         </div>
       )}
-    </div>
+    </>
   );
 }

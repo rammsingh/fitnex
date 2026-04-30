@@ -36,6 +36,9 @@ import type {
   OtpRequestBody,
   OtpRequestResponse,
   OtpVerifyBody,
+  OwnerEarnings,
+  Payout,
+  RequestPayoutInput,
   ReserveBookingInput,
   SearchFacilitiesParams,
   Slot,
@@ -1926,4 +1929,322 @@ export const useDeleteSlot = <
   TContext
 > => {
   return useMutation(getDeleteSlotMutationOptions(options));
+};
+
+/**
+ * @summary Aggregate earnings across the partner's facilities
+ */
+export const getGetOwnerEarningsUrl = () => {
+  return `/api/admin/earnings`;
+};
+
+export const getOwnerEarnings = async (
+  options?: RequestInit,
+): Promise<OwnerEarnings> => {
+  return customFetch<OwnerEarnings>(getGetOwnerEarningsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetOwnerEarningsQueryKey = () => {
+  return [`/api/admin/earnings`] as const;
+};
+
+export const getGetOwnerEarningsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getOwnerEarnings>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getOwnerEarnings>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetOwnerEarningsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getOwnerEarnings>>
+  > = ({ signal }) => getOwnerEarnings({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getOwnerEarnings>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetOwnerEarningsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getOwnerEarnings>>
+>;
+export type GetOwnerEarningsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Aggregate earnings across the partner's facilities
+ */
+
+export function useGetOwnerEarnings<
+  TData = Awaited<ReturnType<typeof getOwnerEarnings>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getOwnerEarnings>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetOwnerEarningsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Payout history (most recent first)
+ */
+export const getListPayoutsUrl = () => {
+  return `/api/admin/payouts`;
+};
+
+export const listPayouts = async (options?: RequestInit): Promise<Payout[]> => {
+  return customFetch<Payout[]>(getListPayoutsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListPayoutsQueryKey = () => {
+  return [`/api/admin/payouts`] as const;
+};
+
+export const getListPayoutsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listPayouts>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listPayouts>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListPayoutsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listPayouts>>> = ({
+    signal,
+  }) => listPayouts({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listPayouts>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListPayoutsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listPayouts>>
+>;
+export type ListPayoutsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Payout history (most recent first)
+ */
+
+export function useListPayouts<
+  TData = Awaited<ReturnType<typeof listPayouts>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listPayouts>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListPayoutsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Request a payout for unpaid earnings
+ */
+export const getRequestPayoutUrl = () => {
+  return `/api/admin/payouts`;
+};
+
+export const requestPayout = async (
+  requestPayoutInput: RequestPayoutInput,
+  options?: RequestInit,
+): Promise<Payout> => {
+  return customFetch<Payout>(getRequestPayoutUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(requestPayoutInput),
+  });
+};
+
+export const getRequestPayoutMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof requestPayout>>,
+    TError,
+    { data: BodyType<RequestPayoutInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof requestPayout>>,
+  TError,
+  { data: BodyType<RequestPayoutInput> },
+  TContext
+> => {
+  const mutationKey = ["requestPayout"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof requestPayout>>,
+    { data: BodyType<RequestPayoutInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return requestPayout(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RequestPayoutMutationResult = NonNullable<
+  Awaited<ReturnType<typeof requestPayout>>
+>;
+export type RequestPayoutMutationBody = BodyType<RequestPayoutInput>;
+export type RequestPayoutMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Request a payout for unpaid earnings
+ */
+export const useRequestPayout = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof requestPayout>>,
+    TError,
+    { data: BodyType<RequestPayoutInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof requestPayout>>,
+  TError,
+  { data: BodyType<RequestPayoutInput> },
+  TContext
+> => {
+  return useMutation(getRequestPayoutMutationOptions(options));
+};
+
+/**
+ * @summary (Mock) Mark a pending payout as paid (simulates partner ops settlement)
+ */
+export const getMarkPayoutPaidUrl = (id: string) => {
+  return `/api/admin/payouts/${id}/mark-paid`;
+};
+
+export const markPayoutPaid = async (
+  id: string,
+  options?: RequestInit,
+): Promise<Payout> => {
+  return customFetch<Payout>(getMarkPayoutPaidUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getMarkPayoutPaidMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof markPayoutPaid>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof markPayoutPaid>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["markPayoutPaid"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof markPayoutPaid>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return markPayoutPaid(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type MarkPayoutPaidMutationResult = NonNullable<
+  Awaited<ReturnType<typeof markPayoutPaid>>
+>;
+
+export type MarkPayoutPaidMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary (Mock) Mark a pending payout as paid (simulates partner ops settlement)
+ */
+export const useMarkPayoutPaid = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof markPayoutPaid>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof markPayoutPaid>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getMarkPayoutPaidMutationOptions(options));
 };

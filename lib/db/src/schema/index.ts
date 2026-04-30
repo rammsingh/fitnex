@@ -5,3 +5,4 @@ export * from "./slots";
 export * from "./bookings";
 export * from "./creditLedger";
 export * from "./sessions";
+export * from "./payouts";

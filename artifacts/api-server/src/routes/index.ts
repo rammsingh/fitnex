@@ -5,6 +5,7 @@ import walletRouter from "./wallet";
 import facilitiesRouter from "./facilities";
 import bookingsRouter from "./bookings";
 import adminRouter from "./admin";
+import earningsRouter from "./earnings";
 
 const router: IRouter = Router();
 
@@ -14,5 +15,6 @@ router.use(walletRouter);
 router.use(facilitiesRouter);
 router.use(bookingsRouter);
 router.use(adminRouter);
+router.use(earningsRouter);
 
 export default router;
