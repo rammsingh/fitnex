@@ -1,6 +1,6 @@
 # FitBharat (RKS GYM) — Project Design Document
 
-> Version 1.0 · April 2026 · RKS Global
+> Version 1.1 · April 2026 · RKS Global
 
 ---
 
@@ -47,7 +47,8 @@
 | Full facility CRUD | — | — | ✓ | — |
 | User role management | — | — | ✓ | — |
 | Approve payouts | — | — | ✓ | — |
-| Lead discovery & invite | — | — | ✓ | ✓ |
+| Discover gyms via pincode (OSM) | — | — | ✓ | ✓ |
+| Lead tracking & invite emails | — | — | ✓ | ✓ |
 | Promo code management | — | — | ✓ | ✓ |
 
 **Role Assignment:** Set via Admin panel. Default role for new phone registrations: `USER`.  
@@ -58,51 +59,52 @@
 ## 3. System Architecture Diagram
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                      USER'S BROWSER                              │
-│                                                                   │
-│  React 18 + Vite + TypeScript                                    │
-│  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌───────────────────┐   │
-│  │  User    │ │ Partner  │ │  Admin   │ │   Marketing       │   │
-│  │  Module  │ │  Module  │ │  Module  │ │   Module          │   │
-│  │ Sky Blue │ │  Orange  │ │   Gray   │ │   Yellow          │   │
-│  └──────────┘ └──────────┘ └──────────┘ └───────────────────┘   │
-│                                                                   │
-│  React Query (generated hooks) ← Orval ← OpenAPI Spec           │
-└─────────────────────┬───────────────────────────────────────────┘
-                      │  HTTPS via Replit Reverse Proxy
-                      │  Path: /api/*
-                      ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                  API SERVER (Express + TypeScript)               │
-│                                                                   │
-│  ┌─────────────┐  ┌──────────────┐  ┌────────────────────────┐  │
-│  │  session    │  │  requireRole │  │   Route Handlers       │  │
-│  │  middleware │  │  middleware  │  │   /api/*               │  │
-│  └─────────────┘  └──────────────┘  └────────────────────────┘  │
-│                                                                   │
-│  ┌─────────────┐  ┌──────────────┐                               │
-│  │  email.ts   │  │ distance.ts  │                               │
-│  │ (Nodemailer)│  │ (Haversine)  │                               │
-│  └─────────────┘  └──────────────┘                               │
-└──────────────────────────┬──────────────────────────────────────┘
-                           │  Drizzle ORM
-                           ▼
-┌─────────────────────────────────────────────────────────────────┐
-│               PostgreSQL Database (Replit Managed)               │
-│                                                                   │
-│  users · sessions · wallets · credit_ledger · facilities        │
-│  slots · bookings · payouts · notifications · leads              │
-└─────────────────────────────────────────────────────────────────┘
-                           │
-                           ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                   External Services                              │
-│                                                                   │
-│  Nodemailer → SMTP Provider (Gmail / custom)                     │
-│  → Partner invite emails                                         │
-│  → Sales alerts to sales@rksglobal.co.in                        │
-└─────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────┐
+│                         USER'S BROWSER                               │
+│                                                                       │
+│  React 18 + Vite + TypeScript                                        │
+│  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌───────────────────────┐   │
+│  │  User    │ │ Partner  │ │  Admin   │ │   Marketing           │   │
+│  │  Module  │ │  Module  │ │  Module  │ │   Module              │   │
+│  │ Sky Blue │ │  Orange  │ │   Gray   │ │   Yellow              │   │
+│  └──────────┘ └──────────┘ └──────────┘ └───────────┬───────────┘   │
+│                                                      │               │
+│  React Query (generated hooks) ← Orval ← OpenAPI    │ Direct fetch  │
+└─────────────────────┬────────────────────────────────┼──────────────┘
+                      │  HTTPS via Replit Reverse Proxy │
+                      │  Path: /api/*                   │
+                      ▼                                 ▼
+┌──────────────────────────────┐    ┌───────────────────────────────────┐
+│  API SERVER                  │    │  External OSM Services (free)     │
+│  (Express + TypeScript)      │    │                                   │
+│                              │    │  ┌─────────────────────────────┐  │
+│  ┌──────────┐ ┌───────────┐  │    │  │  Nominatim (OpenStreetMap)  │  │
+│  │ session  │ │requireRole│  │    │  │  Pincode → lat/lng geocoding│  │
+│  │middleware│ │middleware │  │    │  └─────────────────────────────┘  │
+│  └──────────┘ └───────────┘  │    │                                   │
+│                              │    │  ┌─────────────────────────────┐  │
+│  ┌──────────┐ ┌───────────┐  │    │  │  Overpass API (OSM)         │  │
+│  │ email.ts │ │distance.ts│  │    │  │  Query real gyms/yoga/clubs │  │
+│  │(Nodemailer│ │(Haversine)│  │    │  │  within 5km of pincode      │  │
+│  └──────────┘ └───────────┘  │    │  └─────────────────────────────┘  │
+└──────────────────┬───────────┘    └───────────────────────────────────┘
+                   │  Drizzle ORM
+                   ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│                 PostgreSQL Database (Replit Managed)                  │
+│                                                                       │
+│  users · sessions · wallets · credit_ledger · facilities             │
+│  slots · bookings · payouts · notifications · leads                  │
+└──────────────────────────────────────────────────────────────────────┘
+                   │
+                   ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│                       Email (SMTP)                                    │
+│                                                                       │
+│  Nodemailer → SMTP Provider (Gmail / custom)                         │
+│  → Partner invite emails (to facility contact)                       │
+│  → Sales alerts (to sales@rksglobal.co.in)                          │
+└──────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
@@ -221,25 +223,25 @@
                                  │ created_at        │
                                  └───────────────────┘
 
-       ┌───────────────────────────────────────────────┐
-       │                   leads                        │
-       │  (standalone — no FK to users)                │
-       ├───────────────────────────────────────────────┤
-       │ id (PK, UUID)                                 │
-       │ name                                          │
-       │ type  GYM | YOGA | CLUB                       │
-       │ address                                       │
-       │ city                                          │
-       │ pincode                                       │
-       │ contact_name                                  │
-       │ contact_email                                 │
-       │ contact_phone                                 │
-       │ status  DISCOVERED → INVITED → REGISTERED     │
-       │ invited_at                                    │
-       │ registered_at                                 │
-       │ created_by  (name string, not FK)             │
-       │ created_at                                    │
-       └───────────────────────────────────────────────┘
+       ┌────────────────────────────────────────────────────────────────┐
+       │                          leads                                  │
+       │  (standalone — no FK to users; sourced from OSM or manual)    │
+       ├────────────────────────────────────────────────────────────────┤
+       │ id (PK, UUID)                                                  │
+       │ name                   ← from OSM "name" tag or manual entry  │
+       │ type  GYM | YOGA | CLUB ← classified from OSM leisure/sport   │
+       │ address                ← from OSM addr:* tags                 │
+       │ city                   ← from OSM or Nominatim geocode result │
+       │ pincode                ← searched pincode                     │
+       │ contact_name           ← manually added by marketing staff    │
+       │ contact_email          ← required to send invite email        │
+       │ contact_phone          ← from OSM phone tag (if available)    │
+       │ status  DISCOVERED → INVITED → REGISTERED                     │
+       │ invited_at             ← set when invite email sent           │
+       │ registered_at          ← set when partner-register submitted  │
+       │ created_by  (name string, not FK)                             │
+       │ created_at                                                    │
+       └────────────────────────────────────────────────────────────────┘
 ```
 
 ---
@@ -389,7 +391,7 @@ CREATE TABLE leads (
   city           TEXT NOT NULL,
   pincode        TEXT NOT NULL,
   contact_name   TEXT,
-  contact_email  TEXT,
+  contact_email  TEXT,                    -- required to send invite email
   contact_phone  TEXT,
   status         TEXT NOT NULL DEFAULT 'DISCOVERED',
                -- DISCOVERED | INVITED | REGISTERED
@@ -427,8 +429,6 @@ The entry point for all users. Split-screen layout:
 └─────────────────┴─────────────────────────────┘
 ```
 
-*Screenshot: `/login`*
-
 ---
 
 ### Module B — User Module (Sky Blue)
@@ -459,7 +459,7 @@ Full-screen split: interactive Leaflet map on left, facility list panel on right
 └────────────────────────────┴───────────────────────────────┘
 ```
 
-**Name Search Logic:** The search bar renders only when the facility list contains **more than 5 items** (or when the user is already typing a search query). This prevents unnecessary UI clutter when local results are sparse.
+**Name Search Logic:** The search bar renders only when the facility list contains **more than 5 items** (or when already typing). This keeps the UI clean when local results are sparse.
 
 #### B2 — Wallet
 
@@ -536,33 +536,72 @@ Timeline of upcoming and past bookings. Each booking shows:
 ### Module E — Marketing Module (Yellow/Amber)
 
 **Roles:** MARKETING, ADMIN  
-**Path:** `/marketing`
+**Path:** `/marketing`  
+**Tabs:** Lead Discovery | Promo Codes
+
+#### E1 — Lead Discovery Tab
+
+The Lead Discovery tab has two stacked sections:
+
+**Section 1 — Discover Facilities Near Pincode** (collapsible yellow card at top)
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│  MARKETING HUB  │  Marketing Team                           │
-├─────────────────────────────────────────────────────────────┤
-│  Lead Discovery              │  Promo Codes                 │
+│  🔭 Discover Facilities Near Pincode  [powered by OSM]  ∧  │
 ├─────────────────────────────────────────────────────────────┤
 │                                                             │
-│  KPI Strip                                                  │
-│  [ 24 Total ] [ 18 Discovered ] [ 4 Invited ] [ 2 Reg'd ] │
+│  [ 📍 560001    ]  [ All Types ▼ ]  [ 🔍 Search ]         │
 │                                                             │
-│  Filters: [Pin Code] [Type ▼] [Status ▼]  [+ Add Lead]   │
+│  Found 8 facilities near 560001                            │
 │                                                             │
-│  Lead Cards:                                               │
-│  ┌─────────────────────────────────────────────────────┐  │
-│  │  🏋️ FitZone Gym · GYM            [ Send Invite ]   │  │
-│  │  📍 Andheri West, 400053                            │  │
-│  │  Status: DISCOVERED                                 │  │
-│  └─────────────────────────────────────────────────────┘  │
-│  ┌─────────────────────────────────────────────────────┐  │
-│  │  🧘 Zen Yoga · YOGA               [ Invited ✓ ]    │  │
-│  │  📍 Bandra, 400050                                  │  │
-│  │  Status: INVITED                                    │  │
-│  └─────────────────────────────────────────────────────┘  │
+│  ┌───────────────────────────────────────────────────────┐ │
+│  │  Gold's Gym  ·  GYM                  [ Add as Lead ] │ │
+│  │  📍 MG Road, Bengaluru               ☎ 080-4123...  │ │
+│  │  🌐 goldsgym.in                                      │ │
+│  └───────────────────────────────────────────────────────┘ │
+│  ┌───────────────────────────────────────────────────────┐ │
+│  │  Yoga Tree  ·  YOGA         [ Already tracked ]      │ │
+│  │  📍 Indiranagar, Bengaluru                           │ │
+│  └───────────────────────────────────────────────────────┘ │
+│  ┌───────────────────────────────────────────────────────┐ │
+│  │  FitClub HSR  ·  CLUB                [ Add as Lead ] │ │
+│  │  📍 HSR Layout, Bengaluru             ☎ 080-2234...  │ │
+│  └───────────────────────────────────────────────────────┘ │
 └─────────────────────────────────────────────────────────────┘
 ```
+
+**"Add as Lead" dialog** opens with OSM data pre-filled (name, type, address, city, pincode, phone). Staff adds the contact email → Save → lead appears in the tracked list below.
+
+**Section 2 — Your Leads** (existing leads from DB)
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  KPI Strip                                                   │
+│  [ 24 Total ] [ 18 Discovered ] [ 4 Invited ] [ 2 Reg'd ]  │
+│                                                             │
+│  Filters: [Pin Code] [Type ▼] [Status ▼]   [+ Add Lead]   │
+│                                                             │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │  FitZone Gym · GYM             [ Send Invite ]      │   │
+│  │  📍 Andheri West, 400053 · ✉ owner@fitzone.com     │   │
+│  │  Status: DISCOVERED                                 │   │
+│  └─────────────────────────────────────────────────────┘   │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │  Zen Yoga · YOGA                [ Invited ✓ ]       │   │
+│  │  📍 Bandra, 400050                                  │   │
+│  │  Status: INVITED                                    │   │
+│  └─────────────────────────────────────────────────────┘   │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │  PowerFit Club · CLUB            [ Registered ✓ ]   │   │
+│  │  📍 Koramangala, 560034                             │   │
+│  │  Status: REGISTERED                                 │   │
+│  └─────────────────────────────────────────────────────┘   │
+└─────────────────────────────────────────────────────────────┘
+```
+
+#### E2 — Promo Codes Tab
+
+Code generator (prefix, type FLAT/PERCENT, discount, max uses) + full list of all codes with usage progress bars and copy buttons.
 
 ---
 
@@ -592,7 +631,7 @@ Orange gradient header, 3-benefit strip, then a two-column registration form.
 └─────────────────────────────────────────────────────────────┘
 ```
 
-On submit: sales alert email to sales@rksglobal.co.in + success confirmation screen.
+On submit: sales alert email to sales@rksglobal.co.in + success confirmation screen. If accessed via `?ref=<leadId>` from an invite email, the corresponding lead's status is updated to `REGISTERED`.
 
 ---
 
@@ -640,23 +679,52 @@ Partner clicks "Request Payout" in Partner Hub
   → Notification sent to partner
 ```
 
-### Flow 4: Lead → Registered Partner
+### Flow 4: OSM Pincode Discovery → Lead → Registered Partner
 
 ```
-Marketing staff adds a lead (facility not yet on platform)
-  → POST /api/leads  (status: DISCOVERED)
-  → Staff reviews, clicks "Send Invite"
+Marketing staff opens Marketing Hub → Lead Discovery tab
+  → Enters pincode (e.g. 400001 Mumbai) + selects type
+  → Clicks Search
+      │
+      ▼
+  Browser calls Nominatim API
+  → Pincode geocoded to lat/lng
+      │
+      ▼
+  Browser calls Overpass API
+  → Facilities with matching tags returned
+  → Deduplicated by name, OSM data parsed
+      │
+      ▼
+  Results list shown (name, address, phone, website)
+  → "Already tracked" badge if name matches existing lead
+  → "Add as Lead" button for new discoveries
+      │
+      ▼
+  Staff clicks "Add as Lead"
+  → Dialog opens pre-filled with OSM data
+  → Staff adds contact email (required for invite)
+  → Saves → POST /api/leads → lead status: DISCOVERED
+      │
+      ▼
+  Staff clicks "Send Invite" from leads list
   → POST /api/leads/:id/invite
-  → Branded HTML email sent to contact_email
-  → Lead status → INVITED, invited_at set
-  → Facility owner clicks link in email
+  → Branded HTML email sent to facility contact
+  → Lead status → INVITED, invitedAt set
+      │
+      ▼
+  Facility owner clicks link in email
   → Opens /partner-register?ref=<leadId>
-  → Fills form, submits
-  → POST /api/partner-register
+  → Fills out Partner Registration Form
+  → Submits → POST /api/partner-register
   → Sales alert email → sales@rksglobal.co.in
-  → Lead status → REGISTERED, registered_at set
-  → RKS team manually creates facility in Admin panel
-  → Assigns owner role to new user
+  → Lead status → REGISTERED, registeredAt set
+      │
+      ▼
+  RKS team manually:
+  → Creates facility in Admin panel
+  → Assigns owner role to new user account
+  → Facility appears on user discovery map
 ```
 
 ---
@@ -690,6 +758,7 @@ Marketing staff adds a lead (facility not yet on platform)
 4. **Proximity search:** Haversine formula in `distance.ts` computes distance server-side. Default radius: 5km. Results sorted nearest-first.
 5. **Signed amounts:** `credit_ledger.amount` is always signed (positive = added, negative = deducted). `balance_after` is a snapshot for audit trail.
 6. **Graceful degradation:** Email sends fail silently (logged, not thrown) so booking/invite flows are never blocked by SMTP issues.
+7. **Client-side OSM calls:** Pincode discovery (Nominatim + Overpass) is called directly from the browser, not proxied through the API server. This keeps the backend simple, avoids rate-limit attribution issues, and costs nothing — both services are free and public. OSM data is read-only; no credentials are needed.
 
 ---
 
@@ -714,13 +783,25 @@ Marketing staff adds a lead (facility not yet on platform)
 | `artifacts/fitbharat/src/pages/wallet.tsx` | Wallet module |
 | `artifacts/fitbharat/src/pages/partner.tsx` | Partner Hub |
 | `artifacts/fitbharat/src/pages/admin.tsx` | Control Tower (Admin) |
-| `artifacts/fitbharat/src/pages/marketing.tsx` | Marketing Hub |
+| `artifacts/fitbharat/src/pages/marketing.tsx` | Marketing Hub (OSM discovery + leads + promos) |
 | `artifacts/fitbharat/src/pages/partner-register.tsx` | Public partner registration |
 | `lib/api-spec/openapi.yaml` | Full OpenAPI 3.0 spec |
 | `lib/api-client-react/src/generated/api.ts` | Generated React Query hooks |
 | `lib/api-client-react/src/generated/api.schemas.ts` | Generated Zod schemas |
 | `lib/db/src/schema/index.ts` | Drizzle schema barrel export |
+| `docs/DEVELOPER_GUIDE.md` | Developer & deployment guide |
+| `docs/PROJECT_DESIGN.md` | This document |
+
+### OSM-Related Functions (in `marketing.tsx`)
+
+| Function | Purpose |
+|----------|---------|
+| `geocodePincode(pincode)` | Nominatim: pincode → `{lat, lon, city}` |
+| `buildOverpassQuery(lat, lon, type, radius)` | Generates Overpass QL query string |
+| `classifyOsmElement(element)` | Maps OSM tags to GYM / YOGA / CLUB |
+| `osmToPlace(element)` | Parses raw OSM element to `DiscoveredPlace` |
+| `PincodeDiscover` component | Full search UI: input → results → Add as Lead |
 
 ---
 
-*Document maintained by RKS Global Engineering. Last updated: April 2026.*
+*Document maintained by RKS Global Engineering. Last updated: April 2026 (v1.1 — Added OSM pincode discovery, updated architecture, leads flow, and role matrix).*
