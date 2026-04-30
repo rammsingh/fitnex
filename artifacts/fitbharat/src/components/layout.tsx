@@ -10,6 +10,7 @@ import {
   Megaphone,
   ChevronDown,
   Info,
+  QrCode,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import NotificationBell from "@/components/notification-bell";
@@ -32,10 +33,11 @@ const MODULE_ICONS: Record<ModuleId, React.ElementType> = {
 };
 
 const NAV_LINKS = [
-  { href: "/",         label: "Discover",  match: (p: string) => p === "/" || p.startsWith("/facility") },
-  { href: "/bookings", label: "Bookings",  match: (p: string) => p.startsWith("/bookings") },
-  { href: "/wallet",   label: "Wallet",    match: (p: string) => p === "/wallet" },
-  { href: "/admin",    label: "Partner",   match: (p: string) => p.startsWith("/admin") && !p.startsWith("/admin-panel") },
+  { href: "/",         label: "Discover",    match: (p: string) => p === "/" || p.startsWith("/facility") },
+  { href: "/bookings", label: "Bookings",    match: (p: string) => p.startsWith("/bookings") },
+  { href: "/wallet",   label: "Wallet",      match: (p: string) => p === "/wallet" },
+  { href: "/vendor",   label: "Vendor Desk", match: (p: string) => p.startsWith("/vendor") },
+  { href: "/admin",    label: "Partner",     match: (p: string) => p.startsWith("/admin") && !p.startsWith("/admin-panel") },
 ];
 
 export default function Layout({ children }: { children: React.ReactNode }) {
@@ -203,11 +205,11 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       >
         <div className="flex items-center justify-around h-14 px-2">
           {[
-            { href: "/",          Icon: MapPin,     label: "Discover",  match: (p: string) => p === "/" || p.startsWith("/facility") },
-            { href: "/bookings",  Icon: Calendar,   label: "Bookings",  match: (p: string) => p.startsWith("/bookings") },
-            { href: "/wallet",    Icon: WalletIcon, label: "Wallet",    match: (p: string) => p === "/wallet" },
-            { href: "/admin",     Icon: Building2,  label: "Partner",   match: (p: string) => p.startsWith("/admin") && !p.startsWith("/admin-panel") },
-            { href: "/marketing", Icon: Megaphone,  label: "Marketing", match: (p: string) => p.startsWith("/marketing") },
+            { href: "/",         Icon: MapPin,     label: "Discover",  match: (p: string) => p === "/" || p.startsWith("/facility") },
+            { href: "/bookings", Icon: Calendar,   label: "Bookings",  match: (p: string) => p.startsWith("/bookings") },
+            { href: "/wallet",   Icon: WalletIcon, label: "Wallet",    match: (p: string) => p === "/wallet" },
+            { href: "/vendor",   Icon: QrCode,     label: "Vendor",    match: (p: string) => p.startsWith("/vendor") },
+            { href: "/admin",    Icon: Building2,  label: "Partner",   match: (p: string) => p.startsWith("/admin") && !p.startsWith("/admin-panel") },
           ].map(({ href, Icon, label, match }) => {
             const active = match(location);
             return (
