@@ -1,5 +1,8 @@
-import { useState } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { MapContainer, TileLayer, Marker, useMapEvents } from "react-leaflet";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
 import {
   useListMyFacilities,
   useCreateFacility,
@@ -48,6 +51,8 @@ import {
   Trash2,
   Loader2,
   ChevronRight,
+  LocateFixed,
+  Navigation,
 } from "lucide-react";
 import { format } from "date-fns";
 
@@ -57,6 +62,67 @@ const SAMPLE_IMAGES = [
   "https://images.unsplash.com/photo-1571902943202-507ec2618e8f?auto=format&fit=crop&w=900&q=70",
   "https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&w=900&q=70",
 ];
+
+// Fix default leaflet icon path (same fix as home.tsx)
+const DefaultIcon = L.icon({
+  iconUrl:       "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
+  iconRetinaUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
+  shadowUrl:     "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
+  iconSize:      [25, 41],
+  iconAnchor:    [12, 41],
+  popupAnchor:   [1, -34],
+  shadowSize:    [41, 41],
+});
+L.Marker.prototype.options.icon = DefaultIcon;
+
+function DraggableMarker({
+  lat,
+  lon,
+  onMove,
+}: {
+  lat: number;
+  lon: number;
+  onMove: (lat: number, lon: number) => void;
+}) {
+  const markerRef = useRef<L.Marker>(null);
+
+  // Handle map clicks to reposition marker
+  useMapEvents({
+    click(e) {
+      onMove(
+        Math.round(e.latlng.lat * 1e6) / 1e6,
+        Math.round(e.latlng.lng * 1e6) / 1e6,
+      );
+    },
+  });
+
+  return (
+    <Marker
+      position={[lat, lon]}
+      draggable
+      ref={markerRef}
+      eventHandlers={{
+        dragend() {
+          const m = markerRef.current;
+          if (!m) return;
+          const p = m.getLatLng();
+          onMove(
+            Math.round(p.lat * 1e6) / 1e6,
+            Math.round(p.lng * 1e6) / 1e6,
+          );
+        },
+      }}
+    />
+  );
+}
+
+function MapUpdater({ lat, lon }: { lat: number; lon: number }) {
+  const map = useMapEvents({});
+  useEffect(() => {
+    map.setView([lat, lon]);
+  }, [lat, lon, map]);
+  return null;
+}
 
 function NewFacilityDialog({ onCreated }: { onCreated: () => void }) {
   const [open, setOpen] = useState(false);
@@ -75,6 +141,35 @@ function NewFacilityDialog({ onCreated }: { onCreated: () => void }) {
     amenities: "Cardio, Strength, Lockers",
     imageUrl: SAMPLE_IMAGES[0],
   });
+  const [locating, setLocating] = useState(false);
+  const [locError, setLocError] = useState<string | null>(null);
+
+  const detectLocation = useCallback(() => {
+    if (!navigator.geolocation) {
+      setLocError("Geolocation is not supported by your browser.");
+      return;
+    }
+    setLocating(true);
+    setLocError(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = Math.round(pos.coords.latitude  * 1e6) / 1e6;
+        const lon = Math.round(pos.coords.longitude * 1e6) / 1e6;
+        setForm((f) => ({ ...f, latitude: String(lat), longitude: String(lon) }));
+        setLocating(false);
+      },
+      (err) => {
+        setLocating(false);
+        if (err.code === 1) setLocError("Location access denied. Please allow location permissions.");
+        else if (err.code === 2) setLocError("Location unavailable. Enter coordinates manually.");
+        else setLocError("Location timed out. Enter coordinates manually.");
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
+    );
+  }, []);
+
+  const mapLat = parseFloat(form.latitude) || 12.9716;
+  const mapLon = parseFloat(form.longitude) || 77.5946;
 
   const submit = () => {
     createFacility.mutate(
@@ -174,19 +269,82 @@ function NewFacilityDialog({ onCreated }: { onCreated: () => void }) {
               onChange={(e) => setForm({ ...form, city: e.target.value })}
             />
           </div>
-          <div>
-            <Label>Latitude</Label>
-            <Input
-              value={form.latitude}
-              onChange={(e) => setForm({ ...form, latitude: e.target.value })}
-            />
-          </div>
-          <div>
-            <Label>Longitude</Label>
-            <Input
-              value={form.longitude}
-              onChange={(e) => setForm({ ...form, longitude: e.target.value })}
-            />
+
+          {/* ── Location section ── */}
+          <div className="md:col-span-2 space-y-2">
+            <div className="flex items-center justify-between">
+              <Label>Location (Latitude / Longitude)</Label>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={detectLocation}
+                disabled={locating}
+                className="flex items-center gap-1.5 border-orange-400 text-orange-700 hover:bg-orange-50"
+              >
+                {locating ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <LocateFixed className="w-3.5 h-3.5" />
+                )}
+                {locating ? "Detecting…" : "Use My Location"}
+              </Button>
+            </div>
+
+            {locError && (
+              <p className="text-xs text-destructive flex items-center gap-1">
+                <Navigation className="w-3 h-3 shrink-0" /> {locError}
+              </p>
+            )}
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label className="text-xs text-muted-foreground">Latitude</Label>
+                <Input
+                  value={form.latitude}
+                  onChange={(e) => setForm({ ...form, latitude: e.target.value })}
+                  placeholder="e.g. 12.9716"
+                />
+              </div>
+              <div>
+                <Label className="text-xs text-muted-foreground">Longitude</Label>
+                <Input
+                  value={form.longitude}
+                  onChange={(e) => setForm({ ...form, longitude: e.target.value })}
+                  placeholder="e.g. 77.5946"
+                />
+              </div>
+            </div>
+
+            {/* Live map preview */}
+            <div className="rounded-lg overflow-hidden border border-orange-200" style={{ height: 200 }}>
+              <MapContainer
+                center={[mapLat, mapLon]}
+                zoom={15}
+                style={{ height: "100%", width: "100%" }}
+                zoomControl={false}
+              >
+                <TileLayer
+                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                  attribution="© OpenStreetMap"
+                />
+                <MapUpdater lat={mapLat} lon={mapLon} />
+                <DraggableMarker
+                  lat={mapLat}
+                  lon={mapLon}
+                  onMove={(lat, lon) =>
+                    setForm((f) => ({
+                      ...f,
+                      latitude:  String(lat),
+                      longitude: String(lon),
+                    }))
+                  }
+                />
+              </MapContainer>
+            </div>
+            <p className="text-[11px] text-muted-foreground text-center">
+              Tap the map or drag the pin to fine-tune the facility location
+            </p>
           </div>
           <div className="md:col-span-2">
             <Label>Amenities (comma-separated)</Label>
