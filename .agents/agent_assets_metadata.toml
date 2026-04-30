@@ -1,0 +1,14 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "xnAWgVl4lAm-qrn3nuvHQ"
+uri = "file://docs/DEVELOPER_GUIDE.md"
+type = "text"
+title = "Developer & Deployment Guide"
+
+[[outputs]]
+id = "Tq5zdjQPWT3pCrZg5ilXz"
+uri = "file://docs/PROJECT_DESIGN.md"
+type = "text"
+title = "Project Design Document — ER Diagram & Schema"
