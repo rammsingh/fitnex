@@ -12,4 +12,5 @@ export type CreateFacilityInputType =
 export const CreateFacilityInputType = {
   GYM: "GYM",
   YOGA: "YOGA",
+  CLUB: "CLUB",
 } as const;

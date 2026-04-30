@@ -4,7 +4,7 @@ import { usersTable } from "./users";
 export const facilitiesTable = pgTable("facilities", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
-  type: text("type").notNull(), // 'GYM' | 'YOGA'
+  type: text("type").notNull(), // 'GYM' | 'YOGA' | 'CLUB'
   address: text("address").notNull(),
   city: text("city").notNull(),
   latitude: doublePrecision("latitude").notNull(),

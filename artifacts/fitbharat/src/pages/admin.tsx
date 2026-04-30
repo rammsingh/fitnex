@@ -132,7 +132,7 @@ function NewFacilityDialog({ onCreated }: { onCreated: () => void }) {
 
   const [form, setForm] = useState({
     name: "",
-    type: "GYM" as "GYM" | "YOGA",
+    type: "GYM" as "GYM" | "YOGA" | "CLUB",
     address: "",
     city: "Bengaluru",
     latitude: "12.9716",
@@ -234,7 +234,7 @@ function NewFacilityDialog({ onCreated }: { onCreated: () => void }) {
             <Label>Type</Label>
             <Select
               value={form.type}
-              onValueChange={(v) => setForm({ ...form, type: v as "GYM" | "YOGA" })}
+              onValueChange={(v) => setForm({ ...form, type: v as "GYM" | "YOGA" | "CLUB" })}
             >
               <SelectTrigger>
                 <SelectValue />
@@ -242,6 +242,7 @@ function NewFacilityDialog({ onCreated }: { onCreated: () => void }) {
               <SelectContent>
                 <SelectItem value="GYM">Gym</SelectItem>
                 <SelectItem value="YOGA">Yoga Studio</SelectItem>
+                <SelectItem value="CLUB">Club (Cricket, Football, etc.)</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -707,8 +708,8 @@ function FacilitiesContent({
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           <h3 className="font-bold text-lg truncate">{f.name}</h3>
-                          <Badge variant={f.type === "GYM" ? "default" : "secondary"}>
-                            {f.type}
+                          <Badge variant={f.type === "GYM" ? "default" : f.type === "CLUB" ? "outline" : "secondary"}>
+                            {f.type === "GYM" ? "Gym" : f.type === "YOGA" ? "Yoga" : "Club"}
                           </Badge>
                         </div>
                         <p className="text-sm text-muted-foreground mt-1 flex items-center gap-1 truncate">

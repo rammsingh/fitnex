@@ -138,6 +138,7 @@ export type FacilityType = (typeof FacilityType)[keyof typeof FacilityType];
 export const FacilityType = {
   GYM: "GYM",
   YOGA: "YOGA",
+  CLUB: "CLUB",
 } as const;
 
 export interface Facility {
@@ -242,6 +243,7 @@ export type AdminFacilityType =
 export const AdminFacilityType = {
   GYM: "GYM",
   YOGA: "YOGA",
+  CLUB: "CLUB",
 } as const;
 
 export interface AdminFacility {
@@ -267,6 +269,7 @@ export type CreateFacilityInputType =
 export const CreateFacilityInputType = {
   GYM: "GYM",
   YOGA: "YOGA",
+  CLUB: "CLUB",
 } as const;
 
 export interface CreateFacilityInput {
@@ -300,6 +303,7 @@ export type FacilityEarningsFacilityType =
 export const FacilityEarningsFacilityType = {
   GYM: "GYM",
   YOGA: "YOGA",
+  CLUB: "CLUB",
 } as const;
 
 export interface FacilityEarnings {
@@ -403,6 +407,7 @@ export type SearchFacilitiesType =
 export const SearchFacilitiesType = {
   GYM: "GYM",
   YOGA: "YOGA",
+  CLUB: "CLUB",
 } as const;
 
 export type ListBookingsParams = {

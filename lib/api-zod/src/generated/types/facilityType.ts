@@ -11,4 +11,5 @@ export type FacilityType = (typeof FacilityType)[keyof typeof FacilityType];
 export const FacilityType = {
   GYM: "GYM",
   YOGA: "YOGA",
+  CLUB: "CLUB",
 } as const;

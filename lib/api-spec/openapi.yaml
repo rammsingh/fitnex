@@ -185,7 +185,7 @@ paths:
           required: false
           schema:
             type: string
-            enum: [GYM, YOGA]
+            enum: [GYM, YOGA, CLUB]
       responses:
         "200":
           description: Facilities sorted by distance
@@ -824,7 +824,7 @@ components:
           type: string
         type:
           type: string
-          enum: [GYM, YOGA]
+          enum: [GYM, YOGA, CLUB]
         address:
           type: string
         city:
@@ -992,7 +992,7 @@ components:
           type: string
         type:
           type: string
-          enum: [GYM, YOGA]
+          enum: [GYM, YOGA, CLUB]
         address:
           type: string
         city:
@@ -1030,7 +1030,7 @@ components:
           minLength: 2
         type:
           type: string
-          enum: [GYM, YOGA]
+          enum: [GYM, YOGA, CLUB]
         address:
           type: string
           minLength: 3
@@ -1105,7 +1105,7 @@ components:
           type: string
         facilityType:
           type: string
-          enum: [GYM, YOGA]
+          enum: [GYM, YOGA, CLUB]
         totalCredits:
           type: integer
         thisMonthCredits:

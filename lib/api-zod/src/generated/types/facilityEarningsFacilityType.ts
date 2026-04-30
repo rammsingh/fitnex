@@ -12,4 +12,5 @@ export type FacilityEarningsFacilityType =
 export const FacilityEarningsFacilityType = {
   GYM: "GYM",
   YOGA: "YOGA",
+  CLUB: "CLUB",
 } as const;

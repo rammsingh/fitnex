@@ -12,4 +12,5 @@ export type SearchFacilitiesType =
 export const SearchFacilitiesType = {
   GYM: "GYM",
   YOGA: "YOGA",
+  CLUB: "CLUB",
 } as const;

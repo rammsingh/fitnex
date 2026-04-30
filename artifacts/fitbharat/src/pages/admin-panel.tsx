@@ -318,8 +318,12 @@ function FacilityRegistryTab() {
               <tr key={f.id} className="bg-white hover:bg-gray-50">
                 <td className="px-4 py-2.5 font-medium">{f.name}</td>
                 <td className="px-4 py-2.5">
-                  <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-orange-100 text-orange-800">
-                    {f.type}
+                  <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
+                    f.type === "GYM"  ? "bg-orange-100 text-orange-800" :
+                    f.type === "YOGA" ? "bg-violet-100 text-violet-800" :
+                                        "bg-green-100 text-green-800"
+                  }`}>
+                    {f.type === "GYM" ? "Gym" : f.type === "YOGA" ? "Yoga" : "Club"}
                   </span>
                 </td>
                 <td className="px-4 py-2.5 text-xs text-muted-foreground">{f.city}</td>

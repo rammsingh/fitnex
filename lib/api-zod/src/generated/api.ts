@@ -118,13 +118,13 @@ export const SearchFacilitiesQueryParams = zod.object({
   lat: zod.coerce.number(),
   lon: zod.coerce.number(),
   radiusKm: zod.coerce.number().default(searchFacilitiesQueryRadiusKmDefault),
-  type: zod.enum(["GYM", "YOGA"]).optional(),
+  type: zod.enum(["GYM", "YOGA", "CLUB"]).optional(),
 });
 
 export const SearchFacilitiesResponseItem = zod.object({
   id: zod.string(),
   name: zod.string(),
-  type: zod.enum(["GYM", "YOGA"]),
+  type: zod.enum(["GYM", "YOGA", "CLUB"]),
   address: zod.string(),
   city: zod.string(),
   latitude: zod.number(),
@@ -148,7 +148,7 @@ export const GetFacilityResponse = zod.object({
   facility: zod.object({
     id: zod.string(),
     name: zod.string(),
-    type: zod.enum(["GYM", "YOGA"]),
+    type: zod.enum(["GYM", "YOGA", "CLUB"]),
     address: zod.string(),
     city: zod.string(),
     latitude: zod.number(),
@@ -178,7 +178,7 @@ export const GetFacilityResponse = zod.object({
 export const GetFeaturedFacilitiesResponseItem = zod.object({
   id: zod.string(),
   name: zod.string(),
-  type: zod.enum(["GYM", "YOGA"]),
+  type: zod.enum(["GYM", "YOGA", "CLUB"]),
   address: zod.string(),
   city: zod.string(),
   latitude: zod.number(),
@@ -250,7 +250,7 @@ export const ListBookingsResponseItem = zod.object({
   facility: zod.object({
     id: zod.string(),
     name: zod.string(),
-    type: zod.enum(["GYM", "YOGA"]),
+    type: zod.enum(["GYM", "YOGA", "CLUB"]),
     address: zod.string(),
     city: zod.string(),
     latitude: zod.number(),
@@ -290,7 +290,7 @@ export const GetBookingResponse = zod.object({
   facility: zod.object({
     id: zod.string(),
     name: zod.string(),
-    type: zod.enum(["GYM", "YOGA"]),
+    type: zod.enum(["GYM", "YOGA", "CLUB"]),
     address: zod.string(),
     city: zod.string(),
     latitude: zod.number(),
@@ -329,7 +329,7 @@ export const CancelBookingResponse = zod.object({
   facility: zod.object({
     id: zod.string(),
     name: zod.string(),
-    type: zod.enum(["GYM", "YOGA"]),
+    type: zod.enum(["GYM", "YOGA", "CLUB"]),
     address: zod.string(),
     city: zod.string(),
     latitude: zod.number(),
@@ -385,7 +385,7 @@ export const GetBookingSummaryResponse = zod.object({
       facility: zod.object({
         id: zod.string(),
         name: zod.string(),
-        type: zod.enum(["GYM", "YOGA"]),
+        type: zod.enum(["GYM", "YOGA", "CLUB"]),
         address: zod.string(),
         city: zod.string(),
         latitude: zod.number(),
@@ -406,7 +406,7 @@ export const GetBookingSummaryResponse = zod.object({
 export const ListMyFacilitiesResponseItem = zod.object({
   id: zod.string(),
   name: zod.string(),
-  type: zod.enum(["GYM", "YOGA"]),
+  type: zod.enum(["GYM", "YOGA", "CLUB"]),
   address: zod.string(),
   city: zod.string(),
   latitude: zod.number(),
@@ -434,7 +434,7 @@ export const createFacilityBodyBaseCreditCostMin = 10;
 
 export const CreateFacilityBody = zod.object({
   name: zod.string().min(createFacilityBodyNameMin),
-  type: zod.enum(["GYM", "YOGA"]),
+  type: zod.enum(["GYM", "YOGA", "CLUB"]),
   address: zod.string().min(createFacilityBodyAddressMin),
   city: zod.string().min(createFacilityBodyCityMin),
   latitude: zod.number(),
@@ -447,7 +447,7 @@ export const CreateFacilityBody = zod.object({
 export const CreateFacilityResponse = zod.object({
   id: zod.string(),
   name: zod.string(),
-  type: zod.enum(["GYM", "YOGA"]),
+  type: zod.enum(["GYM", "YOGA", "CLUB"]),
   address: zod.string(),
   city: zod.string(),
   latitude: zod.number(),
@@ -595,7 +595,7 @@ export const GetOwnerEarningsResponse = zod.object({
     zod.object({
       facilityId: zod.string(),
       facilityName: zod.string(),
-      facilityType: zod.enum(["GYM", "YOGA"]),
+      facilityType: zod.enum(["GYM", "YOGA", "CLUB"]),
       totalCredits: zod.number(),
       thisMonthCredits: zod.number(),
       bookingsCount: zod.number(),
