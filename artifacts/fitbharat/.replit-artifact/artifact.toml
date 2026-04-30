@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "FitBharat — RKS GYM"
+version = "1.0.0"
+id = "artifacts/fitbharat"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 18923
+
+[services.development]
+run = "pnpm --filter @workspace/fitbharat run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/fitbharat", "run", "build" ]
+publicDir = "artifacts/fitbharat/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "18923"
+BASE_PATH = "/"

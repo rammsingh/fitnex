@@ -3,20 +3,27 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: FitBharat API specification
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Mock OTP auth
+  - name: wallet
+    description: Bharat Credits wallet
+  - name: facilities
+    description: Gyms and yoga studios
+  - name: bookings
+    description: Slot bookings and check-in
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +31,360 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /auth/otp/request:
+    post:
+      operationId: requestOtp
+      tags: [auth]
+      summary: Request a mock OTP for a phone number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OtpRequestBody"
+      responses:
+        "200":
+          description: OTP sent (mocked, returned for demo)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OtpRequestResponse"
+
+  /auth/otp/verify:
+    post:
+      operationId: verifyOtp
+      tags: [auth]
+      summary: Verify mock OTP and start a session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OtpVerifyBody"
+      responses:
+        "200":
+          description: Verified, returns user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSession"
+        "401":
+          description: Invalid OTP
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Logout the current session
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get current authenticated user
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /wallet:
+    get:
+      operationId: getWallet
+      tags: [wallet]
+      summary: Get the current user's wallet
+      responses:
+        "200":
+          description: Wallet details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Wallet"
+
+  /wallet/topup:
+    post:
+      operationId: topupWallet
+      tags: [wallet]
+      summary: Top up the wallet (1 INR = 1 Bharat Credit)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TopupBody"
+      responses:
+        "200":
+          description: Top-up successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Wallet"
+
+  /wallet/ledger:
+    get:
+      operationId: getLedger
+      tags: [wallet]
+      summary: Get the credit ledger for the current user
+      responses:
+        "200":
+          description: Ledger entries (most recent first)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LedgerEntry"
+
+  /facilities/search:
+    get:
+      operationId: searchFacilities
+      tags: [facilities]
+      summary: Search facilities near a coordinate (Haversine-based, 5km default)
+      parameters:
+        - name: lat
+          in: query
+          required: true
+          schema:
+            type: number
+            format: double
+        - name: lon
+          in: query
+          required: true
+          schema:
+            type: number
+            format: double
+        - name: radiusKm
+          in: query
+          required: false
+          schema:
+            type: number
+            format: double
+            default: 5
+        - name: type
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [GYM, YOGA]
+      responses:
+        "200":
+          description: Facilities sorted by distance
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Facility"
+
+  /facilities/{id}:
+    get:
+      operationId: getFacility
+      tags: [facilities]
+      summary: Get a facility with today's slots
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Facility detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FacilityDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /facilities/featured:
+    get:
+      operationId: getFeaturedFacilities
+      tags: [facilities]
+      summary: Get featured/popular facilities for the home screen
+      responses:
+        "200":
+          description: Featured facilities
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Facility"
+
+  /facilities/stats:
+    get:
+      operationId: getFacilityStats
+      tags: [facilities]
+      summary: Aggregate stats for the home screen (totals, types, available slots)
+      responses:
+        "200":
+          description: Aggregates
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FacilityStats"
+
+  /bookings/reserve:
+    post:
+      operationId: reserveBooking
+      tags: [bookings]
+      summary: Atomically reserve a slot and deduct credits
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReserveBookingInput"
+      responses:
+        "200":
+          description: Booking confirmed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Booking"
+        "400":
+          description: Booking failed (no capacity, low credits, etc.)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /bookings:
+    get:
+      operationId: listBookings
+      tags: [bookings]
+      summary: List the current user's bookings
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [BOOKED, ATTENDED, CANCELLED, ALL]
+            default: ALL
+      responses:
+        "200":
+          description: Bookings (most recent first)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BookingWithFacility"
+
+  /bookings/{id}:
+    get:
+      operationId: getBooking
+      tags: [bookings]
+      summary: Get a booking by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Booking detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingWithFacility"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /bookings/{id}/cancel:
+    post:
+      operationId: cancelBooking
+      tags: [bookings]
+      summary: Cancel a booking and refund credits
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Cancellation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingWithFacility"
+        "400":
+          description: Cannot cancel
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /bookings/{id}/checkin:
+    get:
+      operationId: getCheckinCode
+      tags: [bookings]
+      summary: Get a rotating mock TOTP check-in code for a booking
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Check-in payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckinCode"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /bookings/summary:
+    get:
+      operationId: getBookingSummary
+      tags: [bookings]
+      summary: Dashboard summary for the current user
+      responses:
+        "200":
+          description: Summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingSummary"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +392,285 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    SuccessResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+      required: [ok]
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+      required: [error]
+
+    OtpRequestBody:
+      type: object
+      properties:
+        phone:
+          type: string
+          description: 10-digit Indian phone number
+      required: [phone]
+
+    OtpRequestResponse:
+      type: object
+      properties:
+        sent:
+          type: boolean
+        devOtp:
+          type: string
+          description: Mock OTP returned in dev (always "123456")
+      required: [sent, devOtp]
+
+    OtpVerifyBody:
+      type: object
+      properties:
+        phone:
+          type: string
+        otp:
+          type: string
+        fullName:
+          type: string
+          description: Optional, used on first signup
+      required: [phone, otp]
+
+    AuthSession:
+      type: object
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+      required: [user]
+
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+        phone:
+          type: string
+        fullName:
+          type: string
+      required: [id, phone, fullName]
+
+    Me:
+      type: object
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        wallet:
+          $ref: "#/components/schemas/Wallet"
+      required: [user, wallet]
+
+    Wallet:
+      type: object
+      properties:
+        userId:
+          type: string
+        balance:
+          type: integer
+        bonusBalance:
+          type: integer
+        totalBalance:
+          type: integer
+      required: [userId, balance, bonusBalance, totalBalance]
+
+    TopupBody:
+      type: object
+      properties:
+        amountInr:
+          type: integer
+          minimum: 1
+      required: [amountInr]
+
+    LedgerEntry:
+      type: object
+      properties:
+        id:
+          type: string
+        amount:
+          type: integer
+        type:
+          type: string
+          enum: [TOPUP, BOOKING, REFUND, BONUS]
+        balanceAfter:
+          type: integer
+        description:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, amount, type, balanceAfter, createdAt]
+
+    Facility:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+          enum: [GYM, YOGA]
+        address:
+          type: string
+        city:
+          type: string
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        baseCreditCost:
+          type: integer
+        rating:
+          type: number
+          format: double
+        amenities:
+          type: array
+          items:
+            type: string
+        imageUrl:
+          type: string
+        distanceKm:
+          type: number
+          format: double
+          nullable: true
+      required: [id, name, type, address, city, latitude, longitude, baseCreditCost, rating, amenities, imageUrl]
+
+    Slot:
+      type: object
+      properties:
+        id:
+          type: string
+        facilityId:
+          type: string
+        startTime:
+          type: string
+          format: date-time
+        endTime:
+          type: string
+          format: date-time
+        totalCapacity:
+          type: integer
+        currentOccupancy:
+          type: integer
+        creditCost:
+          type: integer
+      required: [id, facilityId, startTime, endTime, totalCapacity, currentOccupancy, creditCost]
+
+    FacilityDetail:
+      type: object
+      properties:
+        facility:
+          $ref: "#/components/schemas/Facility"
+        slots:
+          type: array
+          items:
+            $ref: "#/components/schemas/Slot"
+      required: [facility, slots]
+
+    FacilityStats:
+      type: object
+      properties:
+        totalFacilities:
+          type: integer
+        totalGyms:
+          type: integer
+        totalYoga:
+          type: integer
+        slotsAvailableToday:
+          type: integer
+        cities:
+          type: array
+          items:
+            type: string
+      required: [totalFacilities, totalGyms, totalYoga, slotsAvailableToday, cities]
+
+    ReserveBookingInput:
+      type: object
+      properties:
+        slotId:
+          type: string
+      required: [slotId]
+
+    Booking:
+      type: object
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        slotId:
+          type: string
+        status:
+          type: string
+          enum: [BOOKED, ATTENDED, CANCELLED]
+        creditsCharged:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, userId, slotId, status, creditsCharged, createdAt]
+
+    BookingWithFacility:
+      type: object
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        slotId:
+          type: string
+        status:
+          type: string
+          enum: [BOOKED, ATTENDED, CANCELLED]
+        creditsCharged:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        slot:
+          $ref: "#/components/schemas/Slot"
+        facility:
+          $ref: "#/components/schemas/Facility"
+      required: [id, userId, slotId, status, creditsCharged, createdAt, slot, facility]
+
+    CheckinCode:
+      type: object
+      properties:
+        code:
+          type: string
+          description: 6-digit rotating code
+        expiresAt:
+          type: string
+          format: date-time
+        rotatesInSeconds:
+          type: integer
+        bookingId:
+          type: string
+        facilityName:
+          type: string
+      required: [code, expiresAt, rotatesInSeconds, bookingId, facilityName]
+
+    BookingSummary:
+      type: object
+      properties:
+        upcomingCount:
+          type: integer
+        attendedCount:
+          type: integer
+        cancelledCount:
+          type: integer
+        creditsSpentThisMonth:
+          type: integer
+        nextBooking:
+          $ref: "#/components/schemas/BookingWithFacility"
+          nullable: true
+      required: [upcomingCount, attendedCount, cancelledCount, creditsSpentThisMonth]
