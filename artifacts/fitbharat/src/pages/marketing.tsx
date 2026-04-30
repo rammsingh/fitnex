@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useState, useCallback, useEffect } from "react";
 import {
   Copy, Check, Plus, Tag, Megaphone, Percent, Users, BarChart2,
-  Mail, Building2, MapPin, Search, UserPlus, CheckCircle2, Clock, Loader2
+  Mail, Building2, MapPin, Search, UserPlus, CheckCircle2, Loader2,
+  Globe, Phone, Telescope, AlertCircle, ChevronDown, ChevronUp,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -76,16 +77,323 @@ function generateCode(prefix: string, discount: number, type: string) {
   return `${prefix.toUpperCase()}${tag}${suffix}`;
 }
 
+/* ── OSM / Overpass discovery ──────────────────────────────────────── */
+interface OsmElement {
+  id: number;
+  type: "node" | "way" | "relation";
+  lat?: number;
+  lon?: number;
+  center?: { lat: number; lon: number };
+  tags?: Record<string, string>;
+}
+
+interface DiscoveredPlace {
+  osmId: number;
+  name: string;
+  type: "GYM" | "YOGA" | "CLUB";
+  address: string;
+  city: string;
+  phone: string;
+  website: string;
+  lat: number;
+  lon: number;
+}
+
+const NOMINATIM = "https://nominatim.openstreetmap.org/search";
+const OVERPASS  = "https://overpass-api.de/api/interpreter";
+
+async function geocodePincode(pincode: string): Promise<{ lat: number; lon: number; city: string } | null> {
+  const url = `${NOMINATIM}?q=${encodeURIComponent(pincode + ", India")}&format=json&limit=1&addressdetails=1`;
+  const res = await fetch(url, { headers: { "Accept-Language": "en", "User-Agent": "FitBharat/1.0" } });
+  const data: Array<{ lat: string; lon: string; address?: { city?: string; town?: string; village?: string; county?: string } }> = await res.json();
+  if (!data.length) return null;
+  const { lat, lon, address } = data[0];
+  const city = address?.city ?? address?.town ?? address?.village ?? address?.county ?? "";
+  return { lat: parseFloat(lat), lon: parseFloat(lon), city };
+}
+
+function buildOverpassQuery(lat: number, lon: number, typeFilter: string, radius = 5000) {
+  const r = radius;
+  const around = `(around:${r},${lat},${lon})`;
+  const parts: string[] = [];
+
+  const wantGym  = typeFilter === "ALL" || typeFilter === "GYM";
+  const wantYoga = typeFilter === "ALL" || typeFilter === "YOGA";
+  const wantClub = typeFilter === "ALL" || typeFilter === "CLUB";
+
+  if (wantGym) {
+    parts.push(`node["amenity"="gym"]${around}`, `way["amenity"="gym"]${around}`);
+    parts.push(`node["leisure"="fitness_centre"]${around}`, `way["leisure"="fitness_centre"]${around}`);
+  }
+  if (wantYoga) {
+    parts.push(`node["sport"="yoga"]${around}`, `way["sport"="yoga"]${around}`);
+    parts.push(`node["leisure"="yoga_studio"]${around}`, `way["leisure"="yoga_studio"]${around}`);
+  }
+  if (wantClub) {
+    parts.push(`node["leisure"="sports_centre"]${around}`, `way["leisure"="sports_centre"]${around}`);
+    parts.push(`node["leisure"="health_club"]${around}`,   `way["leisure"="health_club"]${around}`);
+  }
+  return `[out:json][timeout:30];(${parts.join(";")};);out center body;`;
+}
+
+function classifyOsmElement(el: OsmElement): "GYM" | "YOGA" | "CLUB" {
+  const tags = el.tags ?? {};
+  const sport   = tags.sport ?? "";
+  const leisure = tags.leisure ?? "";
+  if (sport === "yoga" || leisure === "yoga_studio") return "YOGA";
+  if (leisure === "sports_centre" || leisure === "health_club") return "CLUB";
+  return "GYM";
+}
+
+function osmToPlace(el: OsmElement): DiscoveredPlace | null {
+  const tags = el.tags ?? {};
+  const name = tags.name ?? tags["name:en"] ?? "";
+  if (!name) return null;
+  const lat = el.lat ?? el.center?.lat;
+  const lon = el.lon ?? el.center?.lon;
+  if (!lat || !lon) return null;
+
+  const addrParts = [tags["addr:housenumber"], tags["addr:street"]].filter(Boolean).join(" ");
+  const city = tags["addr:city"] ?? tags["addr:town"] ?? tags["addr:state"] ?? "";
+  const address = addrParts || tags["addr:full"] || city || "India";
+
+  return {
+    osmId:   el.id,
+    name,
+    type:    classifyOsmElement(el),
+    address,
+    city,
+    phone:   tags.phone ?? tags["contact:phone"] ?? "",
+    website: tags.website ?? tags["contact:website"] ?? tags.url ?? "",
+    lat,
+    lon,
+  };
+}
+
+/* ── Pincode Discover Component ────────────────────────────────────── */
+interface PincodeDiscoverProps {
+  existingLeads: { name: string }[];
+  onAddLead: (prefill: Partial<LeadPrefill>) => void;
+}
+
+interface LeadPrefill {
+  name: string;
+  type: "GYM" | "YOGA" | "CLUB";
+  address: string;
+  city: string;
+  pincode: string;
+  contactPhone: string;
+}
+
+function PincodeDiscover({ existingLeads, onAddLead }: PincodeDiscoverProps) {
+  const [pincode,    setPincode]    = useState("");
+  const [typeFilter, setTypeFilter] = useState("ALL");
+  const [loading,    setLoading]    = useState(false);
+  const [error,      setError]      = useState("");
+  const [places,     setPlaces]     = useState<DiscoveredPlace[]>([]);
+  const [searched,   setSearched]   = useState(false);
+  const [collapsed,  setCollapsed]  = useState(false);
+  const [addedIds,   setAddedIds]   = useState<Set<number>>(new Set());
+
+  const existingNames = new Set(existingLeads.map((l) => l.name.toLowerCase()));
+
+  const handleSearch = useCallback(async () => {
+    if (pincode.length !== 6) { setError("Enter a valid 6-digit pincode"); return; }
+    setLoading(true); setError(""); setPlaces([]); setSearched(false);
+    try {
+      const geo = await geocodePincode(pincode);
+      if (!geo) { setError("Pincode not found. Try a different pincode."); setLoading(false); return; }
+
+      const query = buildOverpassQuery(geo.lat, geo.lon, typeFilter);
+      const resp  = await fetch(OVERPASS, {
+        method:  "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body:    `data=${encodeURIComponent(query)}`,
+      });
+      const json: { elements: OsmElement[] } = await resp.json();
+
+      const results: DiscoveredPlace[] = [];
+      const seen = new Set<string>();
+      for (const el of json.elements) {
+        const place = osmToPlace(el);
+        if (!place) continue;
+        const key = place.name.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        if (!place.city) place.city = geo.city;
+        results.push(place);
+      }
+      setPlaces(results);
+      setSearched(true);
+    } catch {
+      setError("Search failed — please check your network and try again.");
+    } finally {
+      setLoading(false);
+    }
+  }, [pincode, typeFilter]);
+
+  const handleAdd = (p: DiscoveredPlace, searchedPincode: string) => {
+    onAddLead({ name: p.name, type: p.type, address: p.address, city: p.city, pincode: searchedPincode, contactPhone: p.phone });
+    setAddedIds((s) => new Set([...s, p.osmId]));
+  };
+
+  return (
+    <Card className="border-2 border-yellow-400 bg-yellow-50/60">
+      <CardHeader className="pb-3 pt-4 px-5">
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-base font-semibold flex items-center gap-2">
+            <Telescope className="w-5 h-5 text-yellow-600" />
+            Discover Facilities Near Pincode
+            <span className="text-xs font-normal text-muted-foreground ml-1">powered by OpenStreetMap</span>
+          </CardTitle>
+          <button onClick={() => setCollapsed((c) => !c)} className="text-muted-foreground hover:text-foreground transition-colors">
+            {collapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+          </button>
+        </div>
+      </CardHeader>
+
+      {!collapsed && (
+        <CardContent className="px-5 pb-5 space-y-4">
+          {/* Input row */}
+          <div className="flex flex-wrap gap-2 items-end">
+            <div className="space-y-1 flex-1 min-w-[140px]">
+              <label className="text-xs font-medium text-muted-foreground">Pincode *</label>
+              <div className="relative">
+                <MapPin className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+                <Input
+                  value={pincode}
+                  onChange={(e) => { setPincode(e.target.value.replace(/\D/g, "").slice(0, 6)); setError(""); }}
+                  onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+                  placeholder="e.g. 560001"
+                  className="pl-7 h-9 text-sm font-mono"
+                  maxLength={6}
+                />
+              </div>
+            </div>
+            <div className="space-y-1 min-w-[130px]">
+              <label className="text-xs font-medium text-muted-foreground">Facility Type</label>
+              <select
+                value={typeFilter}
+                onChange={(e) => setTypeFilter(e.target.value)}
+                className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring"
+              >
+                <option value="ALL">All Types</option>
+                <option value="GYM">Gym</option>
+                <option value="YOGA">Yoga Studio</option>
+                <option value="CLUB">Club</option>
+              </select>
+            </div>
+            <Button
+              onClick={handleSearch}
+              disabled={loading || pincode.length !== 6}
+              className="bg-yellow-500 hover:bg-yellow-600 text-yellow-950 h-9"
+            >
+              {loading
+                ? <><Loader2 className="w-4 h-4 animate-spin mr-1.5" />Searching…</>
+                : <><Search className="w-4 h-4 mr-1.5" />Search</>
+              }
+            </Button>
+          </div>
+
+          {/* Error */}
+          {error && (
+            <div className="flex items-center gap-2 text-sm text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              {error}
+            </div>
+          )}
+
+          {/* Results */}
+          {searched && !loading && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-medium text-muted-foreground">
+                  {places.length === 0
+                    ? "No fitness facilities found near this pincode in OpenStreetMap data."
+                    : `Found ${places.length} facilit${places.length === 1 ? "y" : "ies"} near ${pincode}`}
+                </p>
+              </div>
+
+              {places.map((p) => {
+                const alreadyLead = existingNames.has(p.name.toLowerCase());
+                const justAdded   = addedIds.has(p.osmId);
+                const typeLabel   = FACILITY_TYPE_LABELS[p.type] ?? p.type;
+                return (
+                  <div
+                    key={p.osmId}
+                    className="flex items-center gap-3 flex-wrap bg-white border border-yellow-200 rounded-lg px-4 py-3"
+                  >
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-semibold text-sm">{p.name}</span>
+                        <span className="text-xs px-1.5 py-0.5 rounded bg-yellow-100 text-yellow-800 font-medium">{typeLabel}</span>
+                        {alreadyLead && (
+                          <span className="text-xs px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 font-medium">Already tracked</span>
+                        )}
+                      </div>
+                      {p.address && (
+                        <div className="flex items-center gap-1 mt-0.5 text-xs text-muted-foreground">
+                          <MapPin className="w-3 h-3 shrink-0" />
+                          <span className="truncate">{p.address}{p.city ? `, ${p.city}` : ""}</span>
+                        </div>
+                      )}
+                      <div className="flex items-center gap-3 mt-0.5 flex-wrap">
+                        {p.phone && (
+                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <Phone className="w-3 h-3" />{p.phone}
+                          </span>
+                        )}
+                        {p.website && (
+                          <a href={p.website} target="_blank" rel="noopener noreferrer"
+                            className="flex items-center gap-1 text-xs text-blue-600 hover:underline truncate max-w-[160px]">
+                            <Globe className="w-3 h-3 shrink-0" />{p.website.replace(/^https?:\/\//, "")}
+                          </a>
+                        )}
+                      </div>
+                    </div>
+
+                    {alreadyLead || justAdded ? (
+                      <Badge variant="outline" className="text-xs shrink-0 border-green-300 text-green-700 bg-green-50">
+                        <Check className="w-3 h-3 mr-1" /> In leads
+                      </Badge>
+                    ) : (
+                      <Button
+                        size="sm"
+                        onClick={() => handleAdd(p, pincode)}
+                        className="bg-yellow-500 hover:bg-yellow-600 text-yellow-950 shrink-0"
+                      >
+                        <UserPlus className="w-3.5 h-3.5 mr-1" /> Add as Lead
+                      </Button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {!searched && !loading && (
+            <p className="text-xs text-muted-foreground">
+              Enter any Indian pincode and search to discover gyms, yoga studios, and clubs from real-world map data.
+              Click "Add as Lead" to track them and send an invite email.
+            </p>
+          )}
+        </CardContent>
+      )}
+    </Card>
+  );
+}
+
 /* ── Add Lead Dialog ───────────────────────────────────────────────── */
-function AddLeadDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+const EMPTY_FORM = { name: "", type: "GYM" as "GYM" | "YOGA" | "CLUB", address: "", city: "", pincode: "", contactName: "", contactEmail: "", contactPhone: "" };
+
+function AddLeadDialog({ open, onClose, prefill }: { open: boolean; onClose: () => void; prefill?: Partial<typeof EMPTY_FORM> }) {
   const qc = useQueryClient();
   const createLead = useCreateLead();
-  const [form, setForm] = useState({
-    name: "", type: "GYM" as "GYM" | "YOGA" | "CLUB",
-    address: "", city: "", pincode: "",
-    contactName: "", contactEmail: "", contactPhone: "",
-  });
+  const [form, setForm] = useState({ ...EMPTY_FORM, ...prefill });
   const [done, setDone] = useState(false);
+
+  // Sync prefill when dialog opens with new data
+  useEffect(() => { if (open) setForm({ ...EMPTY_FORM, ...prefill }); }, [open, prefill]);
 
   const handleSubmit = () => {
     createLead.mutate(
@@ -94,7 +402,7 @@ function AddLeadDialog({ open, onClose }: { open: boolean; onClose: () => void }
         onSuccess: () => {
           qc.invalidateQueries({ queryKey: getGetLeadsQueryKey() });
           setDone(true);
-          setTimeout(() => { setDone(false); onClose(); setForm({ name: "", type: "GYM", address: "", city: "", pincode: "", contactName: "", contactEmail: "", contactPhone: "" }); }, 1200);
+          setTimeout(() => { setDone(false); onClose(); setForm(EMPTY_FORM); }, 1200);
         },
       }
     );
@@ -164,13 +472,19 @@ function AddLeadDialog({ open, onClose }: { open: boolean; onClose: () => void }
 
 /* ── Lead Discovery Tab ─────────────────────────────────────────────── */
 function LeadDiscovery() {
-  const [pincode, setPincode]   = useState("");
+  const [pincode, setPincode]         = useState("");
   const [typeFilter, setTypeFilter]   = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
-  const [addOpen, setAddOpen]   = useState(false);
-  const [invitingId, setInvitingId] = useState<string | null>(null);
-  const [invitedIds, setInvitedIds] = useState<Set<string>>(new Set());
+  const [addOpen, setAddOpen]         = useState(false);
+  const [prefill, setPrefill]         = useState<Partial<typeof EMPTY_FORM> | undefined>(undefined);
+  const [invitingId, setInvitingId]   = useState<string | null>(null);
+  const [invitedIds, setInvitedIds]   = useState<Set<string>>(new Set());
   const qc = useQueryClient();
+
+  const handleDiscoverAdd = useCallback((p: Partial<LeadPrefill>) => {
+    setPrefill({ name: p.name ?? "", type: p.type ?? "GYM", address: p.address ?? "", city: p.city ?? "", pincode: p.pincode ?? "", contactPhone: p.contactPhone ?? "" });
+    setAddOpen(true);
+  }, []);
 
   const inviteLead = useInviteLead();
 
@@ -206,7 +520,14 @@ function LeadDiscovery() {
 
   return (
     <div className="space-y-6">
-      <AddLeadDialog open={addOpen} onClose={() => setAddOpen(false)} />
+      <AddLeadDialog
+        open={addOpen}
+        prefill={prefill}
+        onClose={() => { setAddOpen(false); setPrefill(undefined); }}
+      />
+
+      {/* Pincode discovery */}
+      <PincodeDiscover existingLeads={leads} onAddLead={handleDiscoverAdd} />
 
       {/* KPI strip */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
