@@ -37,7 +37,7 @@ router.put(
   async (req, res): Promise<void> => {
     const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
     const { role } = req.body as { role?: string };
-    const VALID_ROLES = ["USER", "VENDOR", "ADMIN", "MARKETING"];
+    const VALID_ROLES = ["USER", "PARTNER", "ADMIN", "MARKETING"];
 
     if (!role || !VALID_ROLES.includes(role)) {
       res.status(400).json({ error: `role must be one of ${VALID_ROLES.join(", ")}` });

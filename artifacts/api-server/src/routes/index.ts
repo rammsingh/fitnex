@@ -8,7 +8,7 @@ import adminRouter from "./admin";
 import earningsRouter from "./earnings";
 import notificationsRouter from "./notifications";
 import adminPanelRouter from "./adminPanel";
-import vendorDeskRouter from "./vendorDesk";
+import partnerDeskRouter from "./partnerDesk";
 import controlTowerRouter from "./controlTower";
 
 const router: IRouter = Router();
@@ -22,7 +22,7 @@ router.use(adminRouter);
 router.use(earningsRouter);
 router.use(notificationsRouter);
 router.use(adminPanelRouter);
-router.use(vendorDeskRouter);
+router.use(partnerDeskRouter);
 router.use(controlTowerRouter);
 
 export default router;

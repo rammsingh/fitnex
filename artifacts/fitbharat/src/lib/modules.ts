@@ -1,4 +1,4 @@
-export type ModuleId = "user" | "vendor" | "admin" | "marketing";
+export type ModuleId = "user" | "partner" | "admin" | "marketing";
 
 export interface ModuleConfig {
   id: ModuleId;
@@ -22,15 +22,15 @@ export const MODULES: Record<ModuleId, ModuleConfig> = {
     accentClass: "border-sky-400",
     routes: ["/", "/facility", "/bookings", "/wallet"],
   },
-  vendor: {
-    id: "vendor",
-    label: "VENDOR CONTROL PANEL",
+  partner: {
+    id: "partner",
+    label: "PARTNER CONTROL PANEL",
     hint: "Manage facilities · Scan check-ins · Track earnings & payouts",
     bg: "#FFF3E0",
     bannerBg: "#FFCC80",
     bannerText: "#E65100",
     accentClass: "border-orange-400",
-    routes: ["/vendor", "/admin"],
+    routes: ["/partner", "/admin"],
   },
   admin: {
     id: "admin",
@@ -57,15 +57,15 @@ export const MODULES: Record<ModuleId, ModuleConfig> = {
 export function getModuleForPath(path: string): ModuleConfig {
   if (path.startsWith("/admin-panel")) return MODULES.admin;
   if (path.startsWith("/marketing")) return MODULES.marketing;
-  if (path.startsWith("/vendor") || path.startsWith("/admin")) return MODULES.vendor;
+  if (path.startsWith("/partner") || path.startsWith("/admin")) return MODULES.partner;
   return MODULES.user;
 }
 
-export const MODULE_NAV_ORDER: ModuleId[] = ["user", "vendor", "admin", "marketing"];
+export const MODULE_NAV_ORDER: ModuleId[] = ["user", "partner", "admin", "marketing"];
 
 export const MODULE_COLORS: Record<ModuleId, { badge: string; dot: string }> = {
   user:      { badge: "bg-sky-100 text-sky-800 border-sky-300",        dot: "bg-sky-500" },
-  vendor:    { badge: "bg-orange-100 text-orange-800 border-orange-300", dot: "bg-orange-500" },
+  partner:   { badge: "bg-orange-100 text-orange-800 border-orange-300", dot: "bg-orange-500" },
   admin:     { badge: "bg-gray-200 text-gray-800 border-gray-400",       dot: "bg-gray-600" },
   marketing: { badge: "bg-yellow-100 text-yellow-800 border-yellow-400", dot: "bg-yellow-500" },
 };

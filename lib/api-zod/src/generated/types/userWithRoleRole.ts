@@ -11,7 +11,7 @@ export type UserWithRoleRole =
 
 export const UserWithRoleRole = {
   USER: "USER",
-  VENDOR: "VENDOR",
+  PARTNER: "PARTNER",
   ADMIN: "ADMIN",
   MARKETING: "MARKETING",
 } as const;

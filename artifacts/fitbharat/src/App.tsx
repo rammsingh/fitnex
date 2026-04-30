@@ -16,7 +16,7 @@ import FacilityDetail from "@/pages/facility";
 import AdminPage from "@/pages/admin";
 import AdminPanelPage from "@/pages/admin-panel";
 import MarketingPage from "@/pages/marketing";
-import VendorDeskPage from "@/pages/vendor-desk";
+import PartnerDeskPage from "@/pages/partner-desk";
 import Layout from "@/components/layout";
 
 const queryClient = new QueryClient();
@@ -64,7 +64,7 @@ function Router() {
       <Route path="/admin" component={() => <ProtectedRoute component={AdminPage} />} />
       <Route path="/admin-panel" component={() => <ProtectedRoute component={AdminPanelPage} />} />
       <Route path="/marketing" component={() => <ProtectedRoute component={MarketingPage} />} />
-      <Route path="/vendor" component={() => <ProtectedRoute component={VendorDeskPage} />} />
+      <Route path="/partner" component={() => <ProtectedRoute component={PartnerDeskPage} />} />
       <Route component={NotFound} />
     </Switch>
   );

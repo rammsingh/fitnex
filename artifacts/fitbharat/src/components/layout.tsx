@@ -21,14 +21,14 @@ import { useState } from "react";
 
 const MODULE_ROUTES: Record<ModuleId, string> = {
   user:      "/",
-  vendor:    "/admin",
+  partner:   "/admin",
   admin:     "/admin-panel",
   marketing: "/marketing",
 };
 
 const MODULE_ICONS: Record<ModuleId, React.ElementType> = {
   user:      MapPin,
-  vendor:    Building2,
+  partner:   Building2,
   admin:     ShieldCheck,
   marketing: Megaphone,
 };
@@ -36,8 +36,8 @@ const MODULE_ICONS: Record<ModuleId, React.ElementType> = {
 // Which modules each role can access
 const ROLE_ALLOWED_MODULES: Record<string, ModuleId[]> = {
   USER:      ["user"],
-  VENDOR:    ["user", "vendor"],
-  ADMIN:     ["user", "vendor", "admin", "marketing"],
+  PARTNER:   ["user", "partner"],
+  ADMIN:     ["user", "partner", "admin", "marketing"],
   MARKETING: ["user", "marketing"],
 };
 
@@ -53,31 +53,31 @@ const ALL_NAV_LINKS: NavLink[] = [
     href:  "/",
     label: "Discover",
     match: (p) => p === "/" || p.startsWith("/facility"),
-    roles: ["USER", "VENDOR", "ADMIN", "MARKETING"],
+    roles: ["USER", "PARTNER", "ADMIN", "MARKETING"],
   },
   {
     href:  "/bookings",
     label: "Bookings",
     match: (p) => p.startsWith("/bookings"),
-    roles: ["USER", "VENDOR", "ADMIN", "MARKETING"],
+    roles: ["USER", "PARTNER", "ADMIN", "MARKETING"],
   },
   {
     href:  "/wallet",
     label: "Wallet",
     match: (p) => p === "/wallet",
-    roles: ["USER", "VENDOR", "ADMIN", "MARKETING"],
+    roles: ["USER", "PARTNER", "ADMIN", "MARKETING"],
   },
   {
-    href:  "/vendor",
-    label: "Vendor Desk",
-    match: (p) => p.startsWith("/vendor"),
-    roles: ["VENDOR", "ADMIN"],
+    href:  "/partner",
+    label: "Partner Desk",
+    match: (p) => p.startsWith("/partner"),
+    roles: ["PARTNER", "ADMIN"],
   },
   {
     href:  "/admin",
-    label: "Partner",
+    label: "Partner Hub",
     match: (p) => p.startsWith("/admin") && !p.startsWith("/admin-panel"),
-    roles: ["VENDOR", "ADMIN"],
+    roles: ["PARTNER", "ADMIN"],
   },
   {
     href:  "/admin-panel",
@@ -94,13 +94,13 @@ const ALL_NAV_LINKS: NavLink[] = [
 ];
 
 const MOBILE_NAV_LINKS = [
-  { href: "/",         Icon: MapPin,     label: "Discover",  match: (p: string) => p === "/" || p.startsWith("/facility"), roles: ["USER", "VENDOR", "ADMIN", "MARKETING"] },
-  { href: "/bookings", Icon: Calendar,   label: "Bookings",  match: (p: string) => p.startsWith("/bookings"),              roles: ["USER", "VENDOR", "ADMIN", "MARKETING"] },
-  { href: "/wallet",   Icon: WalletIcon, label: "Wallet",    match: (p: string) => p === "/wallet",                       roles: ["USER", "VENDOR", "ADMIN", "MARKETING"] },
-  { href: "/vendor",   Icon: QrCode,     label: "Vendor",    match: (p: string) => p.startsWith("/vendor"),               roles: ["VENDOR", "ADMIN"] },
-  { href: "/admin",    Icon: Building2,  label: "Partner",   match: (p: string) => p.startsWith("/admin") && !p.startsWith("/admin-panel"), roles: ["VENDOR", "ADMIN"] },
-  { href: "/admin-panel", Icon: ShieldCheck, label: "Tower", match: (p: string) => p.startsWith("/admin-panel"),          roles: ["ADMIN"] },
-  { href: "/marketing",   Icon: Megaphone,   label: "Mktg",  match: (p: string) => p.startsWith("/marketing"),           roles: ["MARKETING", "ADMIN"] },
+  { href: "/",           Icon: MapPin,      label: "Discover", match: (p: string) => p === "/" || p.startsWith("/facility"), roles: ["USER", "PARTNER", "ADMIN", "MARKETING"] },
+  { href: "/bookings",   Icon: Calendar,    label: "Bookings", match: (p: string) => p.startsWith("/bookings"),              roles: ["USER", "PARTNER", "ADMIN", "MARKETING"] },
+  { href: "/wallet",     Icon: WalletIcon,  label: "Wallet",   match: (p: string) => p === "/wallet",                       roles: ["USER", "PARTNER", "ADMIN", "MARKETING"] },
+  { href: "/partner",    Icon: QrCode,      label: "Desk",     match: (p: string) => p.startsWith("/partner"),              roles: ["PARTNER", "ADMIN"] },
+  { href: "/admin",      Icon: Building2,   label: "Hub",      match: (p: string) => p.startsWith("/admin") && !p.startsWith("/admin-panel"), roles: ["PARTNER", "ADMIN"] },
+  { href: "/admin-panel",Icon: ShieldCheck, label: "Tower",    match: (p: string) => p.startsWith("/admin-panel"),          roles: ["ADMIN"] },
+  { href: "/marketing",  Icon: Megaphone,   label: "Mktg",     match: (p: string) => p.startsWith("/marketing"),           roles: ["MARKETING", "ADMIN"] },
 ];
 
 export default function Layout({ children }: { children: React.ReactNode }) {

@@ -168,12 +168,12 @@ function StatCard({
 
 const ROLE_COLORS: Record<string, string> = {
   USER:      "bg-blue-100 text-blue-800",
-  VENDOR:    "bg-orange-100 text-orange-800",
+  PARTNER:   "bg-orange-100 text-orange-800",
   ADMIN:     "bg-gray-200 text-gray-800",
   MARKETING: "bg-yellow-100 text-yellow-800",
 };
 
-const VALID_ROLES = ["USER", "VENDOR", "ADMIN", "MARKETING"] as const;
+const VALID_ROLES = ["USER", "PARTNER", "ADMIN", "MARKETING"] as const;
 type Role = typeof VALID_ROLES[number];
 
 function UserRegistryTab({ isSuperAdmin }: { isSuperAdmin: boolean }) {
@@ -301,7 +301,7 @@ function FacilityRegistryTab() {
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">{data?.length ?? 0} listed facilities</p>
+      <p className="text-sm text-muted-foreground">{data?.length ?? 0} onboarded partners</p>
       <div className="overflow-x-auto rounded-lg border border-gray-300">
         <table className="w-full text-sm">
           <thead className="bg-gray-100 text-gray-700 text-xs uppercase tracking-wide">
@@ -351,7 +351,7 @@ function BookingAnalyticsTab() {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Gym-wise slot utilization — sorted by total bookings (trending first)
+        Partner-wise slot utilization — sorted by total bookings (trending first)
       </p>
       <div className="space-y-3">
         {sorted.map((g) => {
@@ -542,8 +542,8 @@ function OverviewTab() {
 const TABS = [
   { id: "overview",    label: "Overview",           icon: BarChart3   },
   { id: "users",       label: "User Registry",      icon: Users       },
-  { id: "facilities",  label: "Facility Registry",  icon: Dumbbell    },
-  { id: "analytics",   label: "Booking Analytics",  icon: Calendar    },
+  { id: "facilities",  label: "Partner Registry",   icon: Dumbbell    },
+  { id: "analytics",   label: "Partner Analytics",  icon: Calendar    },
   { id: "finance",     label: "Financial Report",   icon: IndianRupee },
 ] as const;
 

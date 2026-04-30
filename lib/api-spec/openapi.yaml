@@ -702,7 +702,7 @@ components:
           type: string
         role:
           type: string
-          enum: [USER, VENDOR, ADMIN, MARKETING]
+          enum: [USER, PARTNER, ADMIN, MARKETING]
         isSuperAdmin:
           type: boolean
       required: [id, phone, fullName, role, isSuperAdmin]
@@ -718,7 +718,7 @@ components:
           type: string
         role:
           type: string
-          enum: [USER, VENDOR, ADMIN, MARKETING]
+          enum: [USER, PARTNER, ADMIN, MARKETING]
         isSuperAdmin:
           type: boolean
         createdAt:

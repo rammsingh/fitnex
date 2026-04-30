@@ -56,7 +56,7 @@ router.post("/auth/otp/verify", async (req, res): Promise<void> => {
   if (!user) {
     const fullName = (parsed.data.fullName ?? "").trim() || `User ${phone.slice(-4)}`;
     const isSuperAdmin = phone === SUPER_ADMIN_PHONE;
-    const role = isSuperAdmin ? "ADMIN" : "USER";
+    const role = isSuperAdmin ? "ADMIN" : "USER"; // default USER; Super Admin upgrades to ADMIN
     [user] = await db.insert(usersTable).values({ phone, fullName, isSuperAdmin, role }).returning();
     await db.insert(walletsTable).values({ userId: user.id, balance: 0, bonusBalance: 100 });
     const { creditLedgerTable } = await import("@workspace/db");

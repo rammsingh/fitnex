@@ -682,7 +682,7 @@ function ScheduleManagerTab({ facilityId }: { facilityId: string | null }) {
 // ══════════════════════════════════════════════════════════════════════════
 // MAIN PAGE
 // ══════════════════════════════════════════════════════════════════════════
-export default function VendorDeskPage() {
+export default function PartnerDeskPage() {
   const facilitiesQuery = useListMyFacilities();
   const facilities = facilitiesQuery.data ?? [];
   const [selectedFacilityId, setSelectedFacilityId] = useState<string | null>(null);
@@ -701,7 +701,7 @@ export default function VendorDeskPage() {
       {/* Header */}
       <div className="flex items-start justify-between flex-wrap gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Vendor Desk</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Partner Desk</h1>
           <p className="text-muted-foreground mt-1">
             Schedule sessions · Track attendance · Scan member QR codes
           </p>

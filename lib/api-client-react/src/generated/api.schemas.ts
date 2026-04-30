@@ -40,7 +40,7 @@ export type UserRole = (typeof UserRole)[keyof typeof UserRole];
 
 export const UserRole = {
   USER: "USER",
-  VENDOR: "VENDOR",
+  PARTNER: "PARTNER",
   ADMIN: "ADMIN",
   MARKETING: "MARKETING",
 } as const;
@@ -62,7 +62,7 @@ export type UserWithRoleRole =
 
 export const UserWithRoleRole = {
   USER: "USER",
-  VENDOR: "VENDOR",
+  PARTNER: "PARTNER",
   ADMIN: "ADMIN",
   MARKETING: "MARKETING",
 } as const;
