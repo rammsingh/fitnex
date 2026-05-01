@@ -120,6 +120,8 @@ router.post("/bookings/reserve", requireAuth, async (req, res): Promise<void> =>
         type: "BOOKING",
         balanceAfter: totalAfter,
         description: `Booked slot ${new Date(slot.startTime).toISOString()}`,
+        refId: booking.id,
+        counterparty: "PARTNER_ESCROW",
       });
 
       return booking;
@@ -329,6 +331,8 @@ router.post("/bookings/:id/cancel", requireAuth, async (req, res): Promise<void>
         type: "REFUND",
         balanceAfter: totalAfter,
         description: `Cancelled booking ${id.slice(0, 8)}`,
+        refId: id,
+        counterparty: "PARTNER_ESCROW",
       });
 
       return id;

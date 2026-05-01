@@ -24,6 +24,11 @@ import {
   Smartphone,
   UserCheck,
   Loader2,
+  FileDown,
+  Receipt,
+  Scale,
+  ArrowRightLeft,
+  Percent,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -1306,6 +1311,407 @@ function OverviewTab({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
   );
 }
 
+// ─── Financial Audit Tab ─────────────────────────────────────────────────────
+
+type AuditSummary = {
+  totalTopupCredits: number; totalTopupInr: number;
+  totalBookingCredits: number; totalRefundCredits: number;
+  totalBonusCredits: number; totalReferralCredits: number;
+  netRealizedCredits: number; netRealizedInr: number;
+  userFloat: number; userFloatInr: number;
+  pendingPayoutsCredits: number; pendingPayoutsInr: number;
+  paidOutCredits: number; paidOutInr: number;
+  platformCommissionCredits: number; platformCommissionInr: number;
+  platformGstCredits: number; platformGstInr: number;
+  platformNetRevenueCredits: number; platformNetRevenueInr: number;
+  commissionRate: number; gstRate: number;
+};
+
+type PartnerSettlement = {
+  userId: string; fullName: string; phone: string;
+  facilityCount: number; bookingCount: number;
+  grossCredits: number; grossInr: number;
+  commissionCredits: number; commissionInr: number;
+  gstCredits: number; gstInr: number;
+  netPayableCredits: number; netPayableInr: number;
+  paidOutCredits: number; paidOutInr: number;
+  pendingCredits: number; pendingInr: number;
+  availableForPayout: number;
+};
+
+type AuditLedgerEntry = {
+  id: string; createdAt: string; type: string; description: string;
+  amount: number; amountInr: number; debitAccount: string; creditAccount: string;
+  refId: string | null; userId: string; userName: string; userPhone: string; balanceAfter: number;
+};
+
+type ReferralBreakdown = {
+  referrerId: string; referrerName: string; referrerPhone: string; referralCode: string | null;
+  referreeCount: number; awardedCount: number; creditsIssued: number;
+  referrees: { name: string; phone: string; status: string; date: string }[];
+};
+
+const LEDGER_TYPE_COLOR: Record<string, string> = {
+  TOPUP:          "bg-green-100 text-green-800",
+  BOOKING:        "bg-blue-100 text-blue-800",
+  REFUND:         "bg-amber-100 text-amber-800",
+  BONUS:          "bg-purple-100 text-purple-800",
+  REFERRAL_BONUS: "bg-pink-100 text-pink-800",
+};
+
+function fmt(n: number) { return `₹${n.toLocaleString("en-IN")}`; }
+function fmtCr(n: number) { return `${n.toLocaleString("en-IN")} Cr`; }
+
+function FinancialAuditTab() {
+  const [ledgerPage, setLedgerPage] = useState(1);
+  const [showReferrees, setShowReferrees] = useState<string | null>(null);
+
+  const { data: summary, isLoading: summaryLoading } = useQuery<AuditSummary>({
+    queryKey: ["audit-summary"],
+    queryFn: () => fetch("/api/audit/summary").then((r) => r.json()),
+  });
+
+  const { data: settlements, isLoading: settlementsLoading } = useQuery<PartnerSettlement[]>({
+    queryKey: ["audit-settlements"],
+    queryFn: () => fetch("/api/audit/partner-settlements").then((r) => r.json()),
+  });
+
+  const { data: ledger, isLoading: ledgerLoading } = useQuery<{ total: number; page: number; limit: number; entries: AuditLedgerEntry[] }>({
+    queryKey: ["audit-ledger", ledgerPage],
+    queryFn: () => fetch(`/api/audit/ledger?page=${ledgerPage}&limit=20`).then((r) => r.json()),
+  });
+
+  const { data: referrals, isLoading: referralsLoading } = useQuery<ReferralBreakdown[]>({
+    queryKey: ["audit-referrals"],
+    queryFn: () => fetch("/api/audit/referral-breakdown").then((r) => r.json()),
+  });
+
+  const totalLedgerPages = ledger ? Math.ceil(ledger.total / ledger.limit) : 1;
+
+  return (
+    <div className="space-y-8">
+      {/* Header + Export */}
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <h2 className="text-xl font-bold flex items-center gap-2">
+            <Receipt className="w-5 h-5 text-gray-700" />
+            Financial Audit & Settlement Engine
+          </h2>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            Commission: 25% platform fee · GST: 18% on commission · ₹10 = 1 Bharat Credit
+          </p>
+        </div>
+        <a
+          href="/api/audit/export.csv"
+          download
+          className="flex items-center gap-2 px-4 py-2 bg-gray-800 text-white rounded-lg text-sm font-medium hover:bg-gray-700 transition-colors"
+        >
+          <FileDown className="w-4 h-4" />
+          Export Audit CSV
+        </a>
+      </div>
+
+      {/* Summary Cards */}
+      {summaryLoading ? (
+        <div className="flex items-center gap-2 text-muted-foreground"><Loader2 className="w-4 h-4 animate-spin" />Loading summary…</div>
+      ) : summary ? (
+        <>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <Card className="border-green-200 bg-green-50">
+              <CardContent className="pt-4">
+                <p className="text-xs text-muted-foreground">Total GMV (User Payments)</p>
+                <p className="text-2xl font-bold text-green-700">{fmt(summary.totalTopupInr)}</p>
+                <p className="text-xs text-muted-foreground">{fmtCr(summary.totalTopupCredits)} purchased</p>
+              </CardContent>
+            </Card>
+            <Card className="border-blue-200 bg-blue-50">
+              <CardContent className="pt-4">
+                <p className="text-xs text-muted-foreground">Credits Realized (Bookings)</p>
+                <p className="text-2xl font-bold text-blue-700">{fmt(summary.netRealizedInr)}</p>
+                <p className="text-xs text-muted-foreground">{fmtCr(summary.netRealizedCredits)} net (−refunds)</p>
+              </CardContent>
+            </Card>
+            <Card className="border-amber-200 bg-amber-50">
+              <CardContent className="pt-4">
+                <p className="text-xs text-muted-foreground">User Float (Unspent)</p>
+                <p className="text-2xl font-bold text-amber-700">{fmt(summary.userFloatInr)}</p>
+                <p className="text-xs text-muted-foreground">{fmtCr(summary.userFloat)} held in wallets</p>
+              </CardContent>
+            </Card>
+            <Card className="border-purple-200 bg-purple-50">
+              <CardContent className="pt-4">
+                <p className="text-xs text-muted-foreground">Platform Net Revenue</p>
+                <p className="text-2xl font-bold text-purple-700">{fmt(summary.platformNetRevenueInr)}</p>
+                <p className="text-xs text-muted-foreground">After 25% commission – GST</p>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Commission Breakdown Panel */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Percent className="w-4 h-4" /> Commission & Tax Breakdown
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="space-y-3">
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Gross Realized</p>
+                  <p className="text-3xl font-bold">{fmt(summary.netRealizedInr)}</p>
+                  <p className="text-sm text-muted-foreground">{fmtCr(summary.netRealizedCredits)}</p>
+                </div>
+                <div className="space-y-2 border-l pl-6">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Platform Commission (25%)</span>
+                    <span className="font-semibold text-red-600">−{fmt(summary.platformCommissionInr)}</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">GST on Commission (18%)</span>
+                    <span className="font-semibold text-red-600">−{fmt(summary.platformGstInr)}</span>
+                  </div>
+                  <div className="border-t pt-2 flex justify-between text-sm font-bold">
+                    <span>Net to Partners</span>
+                    <span className="text-green-700">{fmt(summary.netRealizedInr - summary.platformCommissionInr - summary.platformGstInr)}</span>
+                  </div>
+                </div>
+                <div className="space-y-2 border-l pl-6">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Pending Payouts</span>
+                    <span className="font-semibold text-amber-600">{fmt(summary.pendingPayoutsInr)}</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Paid Out</span>
+                    <span className="font-semibold text-green-600">{fmt(summary.paidOutInr)}</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Bonus Credits Issued</span>
+                    <span className="font-semibold text-purple-600">{fmtCr(summary.totalBonusCredits + summary.totalReferralCredits)}</span>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </>
+      ) : null}
+
+      {/* Partner Settlement Table */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base flex items-center gap-2">
+            <Scale className="w-4 h-4" /> Partner Settlements
+            <span className="ml-auto text-xs text-muted-foreground font-normal">Net = Gross − 25% Commission − 18% GST on Commission</span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          {settlementsLoading ? (
+            <div className="p-4 flex items-center gap-2 text-muted-foreground"><Loader2 className="w-4 h-4 animate-spin" />Loading settlements…</div>
+          ) : settlements && settlements.length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b bg-muted/30">
+                    <th className="px-4 py-3 text-left font-semibold">Partner</th>
+                    <th className="px-4 py-3 text-center font-semibold">Facilities</th>
+                    <th className="px-4 py-3 text-center font-semibold">Bookings</th>
+                    <th className="px-4 py-3 text-right font-semibold text-gray-700">Gross (₹)</th>
+                    <th className="px-4 py-3 text-right font-semibold text-red-600">Commission 25%</th>
+                    <th className="px-4 py-3 text-right font-semibold text-red-500">GST 18%</th>
+                    <th className="px-4 py-3 text-right font-semibold text-green-700">Net Payable (₹)</th>
+                    <th className="px-4 py-3 text-right font-semibold">Paid Out</th>
+                    <th className="px-4 py-3 text-right font-semibold text-amber-600">Pending</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {settlements.map((s) => (
+                    <tr key={s.userId} className="border-b hover:bg-muted/20">
+                      <td className="px-4 py-3">
+                        <p className="font-medium">{s.fullName}</p>
+                        <p className="text-muted-foreground">{s.phone}</p>
+                      </td>
+                      <td className="px-4 py-3 text-center">{s.facilityCount}</td>
+                      <td className="px-4 py-3 text-center">{s.bookingCount}</td>
+                      <td className="px-4 py-3 text-right font-semibold tabular-nums">{fmt(s.grossInr)}</td>
+                      <td className="px-4 py-3 text-right text-red-600 tabular-nums">−{fmt(s.commissionInr)}</td>
+                      <td className="px-4 py-3 text-right text-red-500 tabular-nums">−{fmt(s.gstInr)}</td>
+                      <td className="px-4 py-3 text-right font-bold text-green-700 tabular-nums">{fmt(s.netPayableInr)}</td>
+                      <td className="px-4 py-3 text-right tabular-nums">{fmt(s.paidOutInr)}</td>
+                      <td className="px-4 py-3 text-right text-amber-600 tabular-nums">{fmt(s.pendingInr)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr className="border-t bg-muted/40 font-bold text-xs">
+                    <td className="px-4 py-3" colSpan={3}>TOTALS</td>
+                    <td className="px-4 py-3 text-right tabular-nums">{fmt(settlements.reduce((s, r) => s + r.grossInr, 0))}</td>
+                    <td className="px-4 py-3 text-right text-red-600 tabular-nums">−{fmt(settlements.reduce((s, r) => s + r.commissionInr, 0))}</td>
+                    <td className="px-4 py-3 text-right text-red-500 tabular-nums">−{fmt(settlements.reduce((s, r) => s + r.gstInr, 0))}</td>
+                    <td className="px-4 py-3 text-right text-green-700 tabular-nums">{fmt(settlements.reduce((s, r) => s + r.netPayableInr, 0))}</td>
+                    <td className="px-4 py-3 text-right tabular-nums">{fmt(settlements.reduce((s, r) => s + r.paidOutInr, 0))}</td>
+                    <td className="px-4 py-3 text-right text-amber-600 tabular-nums">{fmt(settlements.reduce((s, r) => s + r.pendingInr, 0))}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          ) : (
+            <p className="p-6 text-sm text-muted-foreground text-center">No partner settlements yet.</p>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Referral Breakdown */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base flex items-center gap-2">
+            <Gift className="w-4 h-4" /> Referral Earnings Breakdown
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          {referralsLoading ? (
+            <div className="p-4 flex items-center gap-2 text-muted-foreground"><Loader2 className="w-4 h-4 animate-spin" />Loading referrals…</div>
+          ) : referrals && referrals.length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b bg-muted/30">
+                    <th className="px-4 py-3 text-left font-semibold">Referrer</th>
+                    <th className="px-4 py-3 text-left font-semibold">Referral Code</th>
+                    <th className="px-4 py-3 text-center font-semibold">Referrees</th>
+                    <th className="px-4 py-3 text-center font-semibold">Awarded</th>
+                    <th className="px-4 py-3 text-right font-semibold">Credits Issued</th>
+                    <th className="px-4 py-3 text-right font-semibold">INR Equivalent</th>
+                    <th className="px-4 py-3 text-center font-semibold">Detail</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {referrals.map((r) => (
+                    <>
+                      <tr key={r.referrerId} className="border-b hover:bg-muted/20">
+                        <td className="px-4 py-3">
+                          <p className="font-medium">{r.referrerName}</p>
+                          <p className="text-muted-foreground">{r.referrerPhone}</p>
+                        </td>
+                        <td className="px-4 py-3">
+                          <code className="bg-muted px-1.5 py-0.5 rounded text-xs">{r.referralCode ?? "—"}</code>
+                        </td>
+                        <td className="px-4 py-3 text-center">{r.referreeCount}</td>
+                        <td className="px-4 py-3 text-center text-green-700 font-semibold">{r.awardedCount}</td>
+                        <td className="px-4 py-3 text-right tabular-nums">{fmtCr(r.creditsIssued)}</td>
+                        <td className="px-4 py-3 text-right tabular-nums">{fmt(r.creditsIssued * 10)}</td>
+                        <td className="px-4 py-3 text-center">
+                          <button
+                            onClick={() => setShowReferrees(showReferrees === r.referrerId ? null : r.referrerId)}
+                            className="text-blue-600 hover:underline"
+                          >
+                            {showReferrees === r.referrerId ? "Hide" : "Show"}
+                          </button>
+                        </td>
+                      </tr>
+                      {showReferrees === r.referrerId && r.referrees.map((re, i) => (
+                        <tr key={i} className="bg-muted/20 text-xs border-b">
+                          <td className="px-8 py-2 text-muted-foreground" colSpan={2}>↳ {re.name} · {re.phone}</td>
+                          <td colSpan={2} className="px-4 py-2">
+                            <Badge variant="outline" className={re.status === "AWARDED" ? "border-green-400 text-green-700" : "border-amber-400 text-amber-700"}>
+                              {re.status}
+                            </Badge>
+                          </td>
+                          <td colSpan={3} className="px-4 py-2 text-muted-foreground">{new Date(re.date).toLocaleDateString("en-IN")}</td>
+                        </tr>
+                      ))}
+                    </>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="p-6 text-sm text-muted-foreground text-center">No referrals recorded yet.</p>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Full Double-Entry Ledger */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base flex items-center gap-2">
+            <ArrowRightLeft className="w-4 h-4" /> Transaction Ledger (Double-Entry)
+            {ledger && <span className="ml-auto text-xs text-muted-foreground font-normal">{ledger.total.toLocaleString("en-IN")} total entries</span>}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          {ledgerLoading ? (
+            <div className="p-4 flex items-center gap-2 text-muted-foreground"><Loader2 className="w-4 h-4 animate-spin" />Loading ledger…</div>
+          ) : ledger && ledger.entries.length > 0 ? (
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="border-b bg-muted/30">
+                      <th className="px-4 py-3 text-left font-semibold">Date</th>
+                      <th className="px-4 py-3 text-left font-semibold">Type</th>
+                      <th className="px-4 py-3 text-left font-semibold">User</th>
+                      <th className="px-4 py-3 text-left font-semibold">Description</th>
+                      <th className="px-4 py-3 text-right font-semibold">Amount</th>
+                      <th className="px-4 py-3 text-left font-semibold">Debit Account</th>
+                      <th className="px-4 py-3 text-left font-semibold">Credit Account</th>
+                      <th className="px-4 py-3 text-left font-semibold">Ref ID</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ledger.entries.map((e) => (
+                      <tr key={e.id} className="border-b hover:bg-muted/20">
+                        <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground">
+                          {new Date(e.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "2-digit" })}
+                        </td>
+                        <td className="px-4 py-2.5">
+                          <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${LEDGER_TYPE_COLOR[e.type] ?? "bg-gray-100 text-gray-700"}`}>
+                            {e.type}
+                          </span>
+                        </td>
+                        <td className="px-4 py-2.5">
+                          <p className="font-medium">{e.userName}</p>
+                          <p className="text-muted-foreground">{e.userPhone}</p>
+                        </td>
+                        <td className="px-4 py-2.5 max-w-[180px] truncate text-muted-foreground">{e.description}</td>
+                        <td className="px-4 py-2.5 text-right tabular-nums font-semibold">
+                          {fmtCr(e.amount)}
+                          <p className="text-muted-foreground font-normal">{fmt(e.amountInr)}</p>
+                        </td>
+                        <td className="px-4 py-2.5 text-orange-700 font-mono text-[10px]">{e.debitAccount}</td>
+                        <td className="px-4 py-2.5 text-green-700 font-mono text-[10px]">{e.creditAccount}</td>
+                        <td className="px-4 py-2.5 text-muted-foreground font-mono text-[10px] max-w-[80px] truncate">{e.refId ? e.refId.slice(0, 8) + "…" : "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {/* Pagination */}
+              <div className="flex items-center justify-between px-4 py-3 border-t">
+                <p className="text-xs text-muted-foreground">
+                  Page {ledger.page} of {totalLedgerPages} ({ledger.total.toLocaleString()} entries)
+                </p>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => setLedgerPage((p) => Math.max(1, p - 1))}
+                    disabled={ledgerPage <= 1}
+                    className="px-3 py-1.5 text-xs border rounded disabled:opacity-40 hover:bg-muted"
+                  >← Prev</button>
+                  <button
+                    onClick={() => setLedgerPage((p) => Math.min(totalLedgerPages, p + 1))}
+                    disabled={ledgerPage >= totalLedgerPages}
+                    className="px-3 py-1.5 text-xs border rounded disabled:opacity-40 hover:bg-muted"
+                  >Next →</button>
+                </div>
+              </div>
+            </>
+          ) : (
+            <p className="p-6 text-sm text-muted-foreground text-center">No ledger entries yet.</p>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 const TABS = [
@@ -1314,6 +1720,7 @@ const TABS = [
   { id: "facilities",  label: "Partner Registry",   icon: Dumbbell    },
   { id: "analytics",   label: "Partner Analytics",  icon: Calendar    },
   { id: "finance",     label: "Financial Report",   icon: IndianRupee },
+  { id: "audit",       label: "Financial Audit",    icon: Receipt     },
 ] as const;
 
 type TabId = typeof TABS[number]["id"];
@@ -1371,6 +1778,7 @@ export default function AdminPanelPage() {
         {activeTab === "facilities" && <FacilityRegistryTab />}
         {activeTab === "analytics"  && <BookingAnalyticsTab />}
         {activeTab === "finance"    && <FinancialReportTab onNavigate={setActiveTab} isSuperAdmin={isSuperAdmin} />}
+        {activeTab === "audit"      && <FinancialAuditTab />}
       </div>
     </div>
   );

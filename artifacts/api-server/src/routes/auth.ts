@@ -146,6 +146,7 @@ router.post("/auth/otp/verify", async (req, res): Promise<void> => {
       type: "BONUS",
       balanceAfter: WELCOME_BONUS,
       description: "Welcome bonus",
+      counterparty: "SYSTEM_MARKETING",
     });
 
     // Referral bonus: REFERRAL_BONUS credits to both new user and referrer
@@ -165,6 +166,7 @@ router.post("/auth/otp/verify", async (req, res): Promise<void> => {
         type: "REFERRAL_BONUS",
         balanceAfter: (newUserWallet?.balance ?? 0) + newBonus,
         description: `Referral bonus for joining via invite`,
+        counterparty: "SYSTEM_MARKETING",
       });
 
       // Grant 10 credits bonus to referrer
@@ -184,6 +186,7 @@ router.post("/auth/otp/verify", async (req, res): Promise<void> => {
           type: "REFERRAL_BONUS",
           balanceAfter: referrerWallet.balance + referrerNewBonus,
           description: `Referral bonus: ${fullName} joined using your code`,
+          counterparty: "SYSTEM_MARKETING",
         });
       }
 

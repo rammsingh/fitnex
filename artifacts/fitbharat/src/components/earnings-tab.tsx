@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { format } from "date-fns";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useGetOwnerEarnings,
@@ -37,8 +38,19 @@ import {
   CheckCircle2,
   Clock,
   IndianRupee,
+  Percent,
 } from "lucide-react";
-import { format } from "date-fns";
+
+const COMMISSION_RATE = 0.25;
+const GST_RATE        = 0.18;
+const INR_PER_CREDIT  = 10;
+
+function calcSettlement(grossCredits: number) {
+  const commission  = Math.floor(grossCredits * COMMISSION_RATE);
+  const gst         = Math.floor(commission * GST_RATE);
+  const netCredits  = grossCredits - commission - gst;
+  return { commission, gst, netCredits };
+}
 
 function formatCredits(n: number) {
   return n.toLocaleString("en-IN");
@@ -284,6 +296,48 @@ export default function EarningsTab() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Commission & GST Breakdown */}
+      {(() => {
+        const s = calcSettlement(e.totalCredits);
+        return (
+          <Card className="border-orange-200 bg-orange-50/40">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm flex items-center gap-2">
+                <Percent className="w-4 h-4 text-orange-700" />
+                Settlement Breakdown — Your Net Payable
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-sm">
+                <div className="space-y-1">
+                  <p className="text-xs text-muted-foreground">Gross Credits Earned</p>
+                  <p className="text-xl font-bold">{formatINR(e.totalCredits)}</p>
+                  <p className="text-xs text-muted-foreground">{formatCredits(e.totalCredits)} Cr</p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-xs text-muted-foreground">Platform Commission (25%)</p>
+                  <p className="text-xl font-bold text-red-600">−{formatINR(s.commission)}</p>
+                  <p className="text-xs text-muted-foreground">{formatCredits(s.commission)} Cr deducted</p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-xs text-muted-foreground">GST on Commission (18%)</p>
+                  <p className="text-xl font-bold text-red-500">−{formatINR(s.gst)}</p>
+                  <p className="text-xs text-muted-foreground">{formatCredits(s.gst)} Cr to govt</p>
+                </div>
+                <div className="space-y-1 rounded-lg bg-green-50 border border-green-200 p-3">
+                  <p className="text-xs text-muted-foreground font-medium">Net Payable to You</p>
+                  <p className="text-xl font-bold text-green-700">{formatINR(s.netCredits)}</p>
+                  <p className="text-xs text-muted-foreground">{formatCredits(s.netCredits)} Cr net</p>
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground mt-3 border-t pt-3">
+                Formula: Net = Gross − (25% Commission + 18% GST on Commission). Payout amounts reflect net credits × ₹{INR_PER_CREDIT}.
+              </p>
+            </CardContent>
+          </Card>
+        );
+      })()}
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">

@@ -191,6 +191,45 @@ Vitest unit tests in `artifacts/api-server/src/__tests__/creditEngine.test.ts` �
 
 Run: `pnpm --filter @workspace/api-server run test`
 
+## Financial Audit & Settlement Engine
+
+### Commission Logic (in `audit.ts` and `earnings-tab.tsx`)
+- `COMMISSION_RATE = 0.25` (25% platform fee)
+- `GST_RATE = 0.18` (18% GST on commission — goes to government)
+- `commission = floor(gross × 0.25)`
+- `gst = floor(commission × 0.18)`
+- `netPayable = gross - commission - gst` (partner gets ~70.5%)
+
+### Audit API Endpoints (all `requireSuperAdmin`)
+- `GET /api/audit/summary` — Unified financial dashboard (GMV, float, realized credits, platform revenue)
+- `GET /api/audit/partner-settlements` — Per-partner breakdown with commission/GST/net
+- `GET /api/audit/ledger?page&limit` — Full double-entry ledger (debitAccount / creditAccount)
+- `GET /api/audit/referral-breakdown` — Credits issued by referral code
+- `GET /api/audit/export.csv` — CSV export of full audit for accounting
+- `GET /api/audit/my-settlement` — Partner self-view of commission breakdown (`requireAuth`)
+
+### Double-Entry Counterparty Accounts
+| Type | Debit Account | Credit Account |
+|---|---|---|
+| TOPUP | EXTERNAL_PAYMENT | USER_WALLET |
+| BOOKING | USER_WALLET | PARTNER_ESCROW |
+| REFUND | PARTNER_ESCROW | USER_WALLET |
+| BONUS | SYSTEM_MARKETING | USER_WALLET |
+| REFERRAL_BONUS | SYSTEM_MARKETING | USER_WALLET |
+
+### DB Changes
+- `credit_ledger` table: added `ref_id TEXT` (bookingId for BOOKING/REFUND entries) and `counterparty TEXT DEFAULT 'USER_WALLET'`
+
+### Frontend Changes
+- Control Tower `/admin-panel`: New **"Financial Audit"** tab (super admin only) with:
+  - Summary cards (GMV, realized credits, float, platform net revenue)
+  - Commission & tax breakdown panel (25% + 18% GST formula)
+  - Partner settlements table (gross → commission → GST → net)
+  - Referral breakdown table (by referral code, expandable)
+  - Double-entry ledger with pagination
+  - Export Audit CSV button
+- Partner Hub `/admin` Earnings tab: New **"Settlement Breakdown"** card showing gross, −25% commission, −18% GST, net payable
+
 ## Documentation
 
 - `docs/DEPLOYMENT.md` — Full deployment guide: env vars, DB setup, scripts, Replit publishing, rollback, SMTP, security

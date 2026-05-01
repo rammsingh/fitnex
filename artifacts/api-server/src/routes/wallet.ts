@@ -71,6 +71,7 @@ router.post("/wallet/topup", requireAuth, async (req, res): Promise<void> => {
       type: "TOPUP",
       balanceAfter: totalAfter,
       description: `Top-up of ₹${amountInr} = ${credits} Credits`,
+      counterparty: "EXTERNAL_PAYMENT",
     });
     return { balance: newBalance, bonusBalance: wallet?.bonusBalance ?? 0 };
   });
