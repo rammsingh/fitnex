@@ -374,4 +374,75 @@ router.get(
   },
 );
 
+// ── Ledger Entries Drill-Down (Admin+) ─────────────────────────────────────
+// GET /admin-panel/ledger-entries?type=TOPUP|BOOKING|REFUND|BONUS&limit=50
+router.get(
+  "/admin-panel/ledger-entries",
+  requireAuth,
+  requireAdmin,
+  async (req, res): Promise<void> => {
+    const type  = String(req.query.type ?? "TOPUP").toUpperCase();
+    const limit = Math.min(parseInt(String(req.query.limit ?? "50"), 10) || 50, 200);
+    const VALID = ["TOPUP", "BOOKING", "REFUND", "BONUS"];
+    if (!VALID.includes(type)) {
+      res.status(400).json({ error: `type must be one of ${VALID.join(", ")}` });
+      return;
+    }
+    try {
+      const entries = await db
+        .select({
+          id:           creditLedgerTable.id,
+          userId:       creditLedgerTable.userId,
+          amount:       creditLedgerTable.amount,
+          type:         creditLedgerTable.type,
+          balanceAfter: creditLedgerTable.balanceAfter,
+          description:  creditLedgerTable.description,
+          createdAt:    creditLedgerTable.createdAt,
+          userName:     usersTable.fullName,
+          userPhone:    usersTable.phone,
+        })
+        .from(creditLedgerTable)
+        .leftJoin(usersTable, eq(usersTable.id, creditLedgerTable.userId))
+        .where(eq(creditLedgerTable.type, type))
+        .orderBy(desc(creditLedgerTable.createdAt))
+        .limit(limit);
+
+      res.json(entries);
+    } catch (err) {
+      req.log.error(err, "Failed to fetch ledger entries");
+      res.status(500).json({ error: "Failed to fetch ledger entries" });
+    }
+  },
+);
+
+// ── Top Wallets (Unrealized Float drill-down) ───────────────────────────────
+router.get(
+  "/admin-panel/top-wallets",
+  requireAuth,
+  requireAdmin,
+  async (req, res): Promise<void> => {
+    const limit = Math.min(parseInt(String(req.query.limit ?? "20"), 10) || 20, 100);
+    try {
+      const wallets = await db
+        .select({
+          userId:       walletsTable.userId,
+          balance:      walletsTable.balance,
+          bonusBalance: walletsTable.bonusBalance,
+          userName:     usersTable.fullName,
+          userPhone:    usersTable.phone,
+          updatedAt:    walletsTable.updatedAt,
+        })
+        .from(walletsTable)
+        .leftJoin(usersTable, eq(usersTable.id, walletsTable.userId))
+        .orderBy(desc(walletsTable.balance))
+        .limit(limit);
+
+      res.json(wallets);
+    } catch (err) {
+      req.log.error(err, "Failed to fetch top wallets");
+      res.status(500).json({ error: "Failed to fetch top wallets" });
+    }
+  },
+);
+
 export default router;

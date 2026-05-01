@@ -111,6 +111,29 @@ interface FacilityDrillDown {
   slots: SlotDrillDown[];
 }
 
+// ─── Types ─ Financial Drill ──────────────────────────────────────────────────
+
+interface LedgerEntry {
+  id: string;
+  userId: string;
+  amount: number;
+  type: string;
+  balanceAfter: number;
+  description: string;
+  createdAt: string;
+  userName: string | null;
+  userPhone: string | null;
+}
+
+interface WalletEntry {
+  userId: string;
+  balance: number;
+  bonusBalance: number;
+  userName: string | null;
+  userPhone: string | null;
+  updatedAt: string;
+}
+
 // ─── Fetcher helpers ──────────────────────────────────────────────────────────
 
 const BASE = () => import.meta.env.BASE_URL;
@@ -172,6 +195,32 @@ function useBookingAnalytics() {
       return r.json();
     },
     refetchInterval: 30_000,
+  });
+}
+
+function useLedgerEntries(type: string, enabled: boolean) {
+  return useQuery<LedgerEntry[]>({
+    queryKey: ["ledger-entries", type],
+    queryFn: async () => {
+      const r = await fetch(`${BASE()}api/admin-panel/ledger-entries?type=${type}&limit=50`, { credentials: "include" });
+      if (!r.ok) throw new Error("Failed");
+      return r.json();
+    },
+    enabled,
+    staleTime: 30_000,
+  });
+}
+
+function useTopWallets(enabled: boolean) {
+  return useQuery<WalletEntry[]>({
+    queryKey: ["top-wallets"],
+    queryFn: async () => {
+      const r = await fetch(`${BASE()}api/admin-panel/top-wallets?limit=20`, { credentials: "include" });
+      if (!r.ok) throw new Error("Failed");
+      return r.json();
+    },
+    enabled,
+    staleTime: 30_000,
   });
 }
 
@@ -723,8 +772,122 @@ function BookingAnalyticsTab() {
   );
 }
 
-function FinancialReportTab() {
+// ── Ledger drill-down panel ───────────────────────────────────────────────────
+const LEDGER_COLORS: Record<string, string> = {
+  TOPUP:   "bg-blue-50 text-blue-800 border-blue-200",
+  BOOKING: "bg-orange-50 text-orange-800 border-orange-200",
+  REFUND:  "bg-red-50 text-red-700 border-red-200",
+  BONUS:   "bg-amber-50 text-amber-800 border-amber-200",
+};
+
+function LedgerDrillPanel({ type, label }: { type: string; label: string }) {
+  const { data, isLoading, isError } = useLedgerEntries(type, true);
+  const fmt = (d: string) => new Date(d).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "2-digit", hour: "2-digit", minute: "2-digit", hour12: true });
+
+  return (
+    <div className="border-t border-gray-200 pt-4 space-y-3">
+      <div className="flex items-center justify-between">
+        <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide">{label} — Recent 50 transactions</p>
+        {data && <span className="text-xs text-muted-foreground">{data.length} entr{data.length === 1 ? "y" : "ies"}</span>}
+      </div>
+      {isLoading && <div className="text-center py-6 text-xs text-muted-foreground">Loading…</div>}
+      {isError  && <div className="text-center py-4 text-xs text-red-500">Failed to load entries</div>}
+      {data && data.length === 0 && (
+        <div className="text-center py-6 text-xs text-muted-foreground">No {label.toLowerCase()} transactions yet</div>
+      )}
+      {data && data.length > 0 && (
+        <div className="overflow-x-auto rounded-lg border border-gray-200">
+          <table className="w-full text-xs">
+            <thead className="bg-gray-50 text-gray-600 uppercase tracking-wide">
+              <tr>
+                <th className="px-3 py-2 text-left">User</th>
+                <th className="px-3 py-2 text-left">Phone</th>
+                <th className="px-3 py-2 text-right">Amount</th>
+                <th className="px-3 py-2 text-right">Balance After</th>
+                <th className="px-3 py-2 text-left">Note</th>
+                <th className="px-3 py-2 text-left">Date</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {data.map((e) => (
+                <tr key={e.id} className="bg-white hover:bg-gray-50">
+                  <td className="px-3 py-2 font-medium">{e.userName ?? <span className="text-gray-400 italic">Unknown</span>}</td>
+                  <td className="px-3 py-2 font-mono text-muted-foreground">{e.userPhone ?? "—"}</td>
+                  <td className="px-3 py-2 text-right">
+                    <span className={`px-1.5 py-0.5 rounded border text-xs font-semibold ${LEDGER_COLORS[e.type] ?? "bg-gray-100 text-gray-700 border-gray-200"}`}>
+                      {e.amount > 0 ? "+" : ""}{e.amount.toLocaleString("en-IN")} Cr
+                    </span>
+                  </td>
+                  <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">{e.balanceAfter.toLocaleString("en-IN")} Cr</td>
+                  <td className="px-3 py-2 text-muted-foreground max-w-[180px] truncate">{e.description || "—"}</td>
+                  <td className="px-3 py-2 text-muted-foreground whitespace-nowrap">{fmt(e.createdAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function WalletDrillPanel() {
+  const { data, isLoading, isError } = useTopWallets(true);
+  const fmt = (d: string) => new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "2-digit" });
+
+  return (
+    <div className="border-t border-gray-200 pt-4 space-y-3">
+      <div className="flex items-center justify-between">
+        <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Unrealized Float — Top Wallets by Balance</p>
+        {data && <span className="text-xs text-muted-foreground">{data.length} wallets</span>}
+      </div>
+      {isLoading && <div className="text-center py-6 text-xs text-muted-foreground">Loading…</div>}
+      {isError  && <div className="text-center py-4 text-xs text-red-500">Failed to load wallets</div>}
+      {data && data.length === 0 && (
+        <div className="text-center py-6 text-xs text-muted-foreground">No wallets found</div>
+      )}
+      {data && data.length > 0 && (
+        <div className="overflow-x-auto rounded-lg border border-gray-200">
+          <table className="w-full text-xs">
+            <thead className="bg-gray-50 text-gray-600 uppercase tracking-wide">
+              <tr>
+                <th className="px-3 py-2 text-left">User</th>
+                <th className="px-3 py-2 text-left">Phone</th>
+                <th className="px-3 py-2 text-right">Balance</th>
+                <th className="px-3 py-2 text-right">Bonus</th>
+                <th className="px-3 py-2 text-right">Total Float</th>
+                <th className="px-3 py-2 text-left">Last Activity</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {data.map((w, i) => (
+                <tr key={w.userId} className="bg-white hover:bg-gray-50">
+                  <td className="px-3 py-2 font-medium">
+                    {i === 0 && <span className="mr-1">🏆</span>}
+                    {w.userName ?? <span className="text-gray-400 italic">Unknown</span>}
+                  </td>
+                  <td className="px-3 py-2 font-mono text-muted-foreground">{w.userPhone ?? "—"}</td>
+                  <td className="px-3 py-2 text-right font-semibold text-primary tabular-nums">{w.balance.toLocaleString("en-IN")} Cr</td>
+                  <td className="px-3 py-2 text-right font-semibold text-amber-600 tabular-nums">{w.bonusBalance.toLocaleString("en-IN")} Cr</td>
+                  <td className="px-3 py-2 text-right font-bold tabular-nums">{(w.balance + w.bonusBalance).toLocaleString("en-IN")} Cr</td>
+                  <td className="px-3 py-2 text-muted-foreground">{fmt(w.updatedAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+type FinDrillKey = "topup" | "realized" | "float" | "refund" | "bonus" | "gmv" | null;
+
+function FinancialReportTab({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
   const { data, isLoading, isError } = useFinancialReport();
+  const [expanded, setExpanded] = useState<FinDrillKey>(null);
+
+  const toggle = (key: FinDrillKey) => setExpanded((prev) => (prev === key ? null : key));
 
   const unrealized = data ? data.creditsSold - data.creditsRealized : 0;
   const realizationPct =
@@ -740,25 +903,45 @@ function FinancialReportTab() {
 
   const fmt = (n: number) => n.toLocaleString("en-IN");
 
+  const cellCls = (key: FinDrillKey) =>
+    `flex-1 text-center rounded-lg p-4 cursor-pointer transition-all border-2 ${
+      expanded === key
+        ? "border-gray-700 bg-white shadow-md"
+        : "border-transparent bg-gray-100 hover:border-gray-400 hover:bg-white hover:shadow-sm"
+    }`;
+
   return (
     <div className="space-y-6">
-      {/* Credits Sold vs Realized */}
+      {/* ── Big summary card — each column is clickable ── */}
       <Card className="border-2 border-gray-400 bg-gray-50">
         <CardContent className="pt-6 space-y-4">
-          <div className="grid grid-cols-3 gap-4 text-center">
-            <div>
+          <div className="flex gap-3 flex-wrap">
+            {/* Credits Sold */}
+            <div className={cellCls("topup")} onClick={() => toggle("topup")}>
               <div className="text-2xl font-bold">{isLoading ? "—" : fmt(data?.creditsSold ?? 0)}</div>
               <div className="text-xs text-muted-foreground mt-1">Credits Sold (Top-up)</div>
+              {expanded === "topup"
+                ? <div className="text-xs text-gray-500 mt-1">▲ collapse</div>
+                : <div className="text-xs text-gray-400 mt-1">click for ledger →</div>}
             </div>
-            <div>
+            {/* Credits Realized */}
+            <div className={cellCls("realized")} onClick={() => toggle("realized")}>
               <div className="text-2xl font-bold text-green-700">{isLoading ? "—" : fmt(data?.creditsRealized ?? 0)}</div>
               <div className="text-xs text-muted-foreground mt-1">Credits Realized</div>
+              {expanded === "realized"
+                ? <div className="text-xs text-gray-500 mt-1">▲ collapse</div>
+                : <div className="text-xs text-gray-400 mt-1">click for bookings →</div>}
             </div>
-            <div>
+            {/* Unrealized Float */}
+            <div className={cellCls("float")} onClick={() => toggle("float")}>
               <div className="text-2xl font-bold text-amber-700">{isLoading ? "—" : fmt(unrealized)}</div>
               <div className="text-xs text-muted-foreground mt-1">Unrealized Float</div>
+              {expanded === "float"
+                ? <div className="text-xs text-gray-500 mt-1">▲ collapse</div>
+                : <div className="text-xs text-gray-400 mt-1">click for top wallets →</div>}
             </div>
           </div>
+          {/* Realization rate */}
           <div className="space-y-1">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span>Realization rate</span>
@@ -766,15 +949,71 @@ function FinancialReportTab() {
             </div>
             <Progress value={realizationPct} className="h-2" />
           </div>
+          {/* Inline drill panels inside the big card */}
+          {expanded === "topup"    && <LedgerDrillPanel type="TOPUP"   label="Credits Sold" />}
+          {expanded === "realized" && <LedgerDrillPanel type="BOOKING" label="Credits Realized" />}
+          {expanded === "float"    && <WalletDrillPanel />}
         </CardContent>
       </Card>
 
+      {/* ── 4 smaller stat cards ── */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <StatCard icon={RotateCcw}   label="Credits Refunded"  value={isLoading ? "—" : fmt(data?.creditsRefunded ?? 0)}   sub="from cancellations" accent="#9E9E9E" />
-        <StatCard icon={Gift}        label="Bonus Credits"     value={isLoading ? "—" : fmt(data?.creditsBonus ?? 0)}       sub="welcome & promo"     accent="#9E9E9E" />
-        <StatCard icon={IndianRupee} label="Gross GMV (₹)"    value={isLoading ? "—" : `₹${fmt(data?.totalRevenue ?? 0)}`} sub="1 credit = ₹1"      accent="#9E9E9E" />
-        <StatCard icon={Users}       label="Total Users"       value={isLoading ? "—" : (data?.totalUsers ?? 0)}            sub="cumulative"          accent="#9E9E9E" />
+        <StatCard
+          icon={RotateCcw}
+          label="Credits Refunded"
+          value={isLoading ? "—" : fmt(data?.creditsRefunded ?? 0)}
+          sub="from cancellations"
+          accent="#9E9E9E"
+          onClick={() => toggle("refund")}
+        />
+        <StatCard
+          icon={Gift}
+          label="Bonus Credits"
+          value={isLoading ? "—" : fmt(data?.creditsBonus ?? 0)}
+          sub="welcome & promo"
+          accent="#9E9E9E"
+          onClick={() => toggle("bonus")}
+        />
+        <StatCard
+          icon={IndianRupee}
+          label="Gross GMV (₹)"
+          value={isLoading ? "—" : `₹${fmt(data?.totalRevenue ?? 0)}`}
+          sub="1 credit = ₹1"
+          accent="#9E9E9E"
+          onClick={() => toggle("gmv")}
+        />
+        <StatCard
+          icon={Users}
+          label="Total Users"
+          value={isLoading ? "—" : (data?.totalUsers ?? 0)}
+          sub="cumulative accounts"
+          accent="#9E9E9E"
+          onClick={() => onNavigate("users")}
+        />
       </div>
+
+      {/* Drill-down panels for the 4 stat cards */}
+      {expanded === "refund" && (
+        <Card className="border border-red-200 bg-red-50/40">
+          <CardContent className="pt-4">
+            <LedgerDrillPanel type="REFUND" label="Credits Refunded" />
+          </CardContent>
+        </Card>
+      )}
+      {expanded === "bonus" && (
+        <Card className="border border-amber-200 bg-amber-50/40">
+          <CardContent className="pt-4">
+            <LedgerDrillPanel type="BONUS" label="Bonus Credits" />
+          </CardContent>
+        </Card>
+      )}
+      {expanded === "gmv" && (
+        <Card className="border border-gray-300 bg-gray-50">
+          <CardContent className="pt-4">
+            <LedgerDrillPanel type="TOPUP" label="Gross GMV — Top-up Transactions" />
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
@@ -939,7 +1178,7 @@ export default function AdminPanelPage() {
         {activeTab === "users"      && <UserRegistryTab isSuperAdmin={isSuperAdmin} />}
         {activeTab === "facilities" && <FacilityRegistryTab />}
         {activeTab === "analytics"  && <BookingAnalyticsTab />}
-        {activeTab === "finance"    && <FinancialReportTab />}
+        {activeTab === "finance"    && <FinancialReportTab onNavigate={setActiveTab} />}
       </div>
     </div>
   );
