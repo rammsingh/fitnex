@@ -6,6 +6,7 @@
   "scripts": {
     "hello": "tsx ./src/hello.ts",
     "seed:osm": "tsx ./src/seedOsmLocations.ts",
+    "sync:osm": "tsx ./src/syncOsmData.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

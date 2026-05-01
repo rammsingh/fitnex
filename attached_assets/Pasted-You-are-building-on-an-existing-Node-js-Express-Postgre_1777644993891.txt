@@ -1,0 +1,178 @@
+You are building on an existing Node.js + Express + PostgreSQL application.
+
+Goal:
+Create a complete backend system to collect, enrich, store, and serve gym, yoga, and club data for:
+- Delhi NCR
+- Mumbai NCR
+- Bengaluru NCR
+
+The data must support filtering by PINCODE and include owner name and phone number.
+
+-------------------------------------
+DATABASE (PostgreSQL)
+-------------------------------------
+
+Update existing table "facilities":
+
+Columns:
+- id (PK)
+- name (TEXT)
+- address (TEXT)
+- city (TEXT)
+- pincode (VARCHAR)
+- phone (VARCHAR)
+- owner_name (TEXT)
+- latitude (DECIMAL 10,7)
+- longitude (DECIMAL 10,7)
+- facility_type (VARCHAR)  -- gym / yoga / club
+- source (VARCHAR)
+- created_at (TIMESTAMP)
+
+Constraints:
+- Unique key on (name, latitude, longitude)
+
+Indexes:
+- Index on pincode
+- Index on (latitude, longitude)
+
+-------------------------------------
+DATA INGESTION
+-------------------------------------
+
+1. Fetch data from OpenStreetMap (Overpass API)
+
+Categories:
+- leisure=fitness_centre
+- sport=yoga
+- leisure=sports_centre
+
+Regions (Bounding Boxes):
+- Delhi NCR: (28.3,76.8,28.9,77.6)
+- Mumbai NCR: (18.8,72.7,19.4,73.3)
+- Bengaluru NCR: (12.8,77.3,13.2,77.8)
+
+2. Parse JSON response:
+Extract:
+- name
+- lat
+- lon
+- tags (address, phone if available)
+
+3. Reverse Geocoding:
+- Use Nominatim API to derive:
+  address, city, pincode
+
+4. Enrichment (IMPORTANT):
+- Use Google Places API:
+  - Search by name + lat/lng
+  - Fetch phone number (formatted_phone_number)
+- If phone not available → keep NULL
+
+5. Owner Name:
+- Keep NULL initially
+- Will be updated manually via API
+
+6. Deduplication:
+- Use (name + lat + lng)
+- Use UPSERT logic
+
+-------------------------------------
+INSERT / UPSERT LOGIC
+-------------------------------------
+
+- Insert new records
+- On conflict:
+  - Update phone if new value available
+  - Do NOT overwrite existing owner_name if already filled
+
+-------------------------------------
+API ENDPOINTS
+-------------------------------------
+
+1. GET /facilities?pincode=XXXX
+
+Return:
+{
+  name,
+  address,
+  city,
+  pincode,
+  type,
+  lat,
+  lng,
+  owner_name,
+  phone
+}
+
+2. GET /facilities/nearby?lat=XX&lng=XX&radius=5
+
+- Return nearby facilities using geo filtering
+
+3. POST /sync-data
+
+- Fetch and load all NCR data (Delhi, Mumbai, Bengaluru)
+
+4. POST /facility/update-owner
+
+Input:
+{
+  id,
+  owner_name,
+  phone (optional override)
+}
+
+- Update owner_name manually
+
+-------------------------------------
+PERFORMANCE
+-------------------------------------
+
+- Batch processing for API calls
+- Rate limit handling for Google API
+- Use async/await with retries
+- Add logging for failures
+
+-------------------------------------
+CRON JOB
+-------------------------------------
+
+- Schedule weekly sync of data
+
+-------------------------------------
+FRONTEND RESPONSE FORMAT
+-------------------------------------
+
+Ensure response matches:
+
+{
+  name,
+  address,
+  city,
+  pincode,
+  type,
+  lat,
+  lng,
+  owner_name,
+  phone
+}
+
+-------------------------------------
+DELIVERABLES
+-------------------------------------
+
+- Full Node.js code (Express)
+- PostgreSQL migration script
+- Data ingestion service
+- API routes
+- Example API responses
+- Instructions to run in Replit
+
+-------------------------------------
+OPTIONAL (IF POSSIBLE)
+-------------------------------------
+
+- Add fuzzy matching for duplicate names
+- Add simple admin API to mark "verified" leads
+- Add basic error dashboard logs
+
+Ensure code is clean, modular, and production-ready.

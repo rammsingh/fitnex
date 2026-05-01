@@ -12,6 +12,7 @@ import partnerDeskRouter from "./partnerDesk";
 import controlTowerRouter from "./controlTower";
 import leadsRouter from "./leads";
 import discoverRouter from "./discover";
+import osmSyncRouter from "./osmSync";
 
 const router: IRouter = Router();
 
@@ -28,5 +29,6 @@ router.use(partnerDeskRouter);
 router.use(controlTowerRouter);
 router.use(leadsRouter);
 router.use(discoverRouter);
+router.use(osmSyncRouter);
 
 export default router;
