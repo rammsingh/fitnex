@@ -269,6 +269,51 @@ router.post("/auth/otp/verify", async (req, res): Promise<void> => {
   });
 });
 
+// ── Device Login (skip OTP if same remembered device) ───────────────────────
+router.post("/auth/device-login", async (req, res): Promise<void> => {
+  const { phone: rawPhone, deviceId } = req.body as { phone?: string; deviceId?: string };
+
+  if (!rawPhone || !deviceId) {
+    res.status(400).json({ error: "phone and deviceId are required" });
+    return;
+  }
+  const phone = normalizePhone(rawPhone);
+
+  const [user] = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.phone, phone));
+
+  if (!user) {
+    res.status(404).json({ error: "No account found for this phone number." });
+    return;
+  }
+
+  if (!user.deviceId || user.deviceId !== deviceId.trim()) {
+    res.status(401).json({ error: "Device not recognised. Please log in with OTP." });
+    return;
+  }
+
+  // Device matches — create a fresh session
+  await db
+    .update(usersTable)
+    .set({ lastLoginAt: new Date() })
+    .where(eq(usersTable.id, user.id));
+
+  const sid = await createSession(user.id);
+  setSessionCookie(res, sid);
+  req.log.info({ userId: user.id, phone }, "device-login: session created");
+  res.json({
+    user: {
+      id:          user.id,
+      phone:       user.phone,
+      fullName:    user.fullName,
+      role:        user.role,
+      isSuperAdmin: user.isSuperAdmin,
+    },
+  });
+});
+
 // ── Logout ──────────────────────────────────────────────────────────────────
 router.post("/auth/logout", async (req, res): Promise<void> => {
   const sid = (req as typeof req & { cookies?: Record<string, string> }).cookies?.[SESSION_COOKIE];

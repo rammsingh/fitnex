@@ -19,6 +19,7 @@ export * from "./checkinCode";
 export * from "./createFacilityInput";
 export * from "./createFacilityInputType";
 export * from "./createSlotInput";
+export * from "./deviceLoginBody";
 export * from "./errorResponse";
 export * from "./facility";
 export * from "./facilityDetail";

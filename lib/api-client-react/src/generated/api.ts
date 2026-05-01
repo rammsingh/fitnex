@@ -26,6 +26,7 @@ import type {
   CheckinCode,
   CreateFacilityInput,
   CreateSlotInput,
+  DeviceLoginBody,
   ErrorResponse,
   Facility,
   FacilityDetail,
@@ -141,6 +142,92 @@ export function useHealthCheck<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Login without OTP using a remembered device fingerprint
+ */
+export const getDeviceLoginUrl = () => {
+  return `/api/auth/device-login`;
+};
+
+export const deviceLogin = async (
+  deviceLoginBody: DeviceLoginBody,
+  options?: RequestInit,
+): Promise<AuthSession> => {
+  return customFetch<AuthSession>(getDeviceLoginUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(deviceLoginBody),
+  });
+};
+
+export const getDeviceLoginMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deviceLogin>>,
+    TError,
+    { data: BodyType<DeviceLoginBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deviceLogin>>,
+  TError,
+  { data: BodyType<DeviceLoginBody> },
+  TContext
+> => {
+  const mutationKey = ["deviceLogin"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deviceLogin>>,
+    { data: BodyType<DeviceLoginBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return deviceLogin(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeviceLoginMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deviceLogin>>
+>;
+export type DeviceLoginMutationBody = BodyType<DeviceLoginBody>;
+export type DeviceLoginMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Login without OTP using a remembered device fingerprint
+ */
+export const useDeviceLogin = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deviceLogin>>,
+    TError,
+    { data: BodyType<DeviceLoginBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deviceLogin>>,
+  TError,
+  { data: BodyType<DeviceLoginBody> },
+  TContext
+> => {
+  return useMutation(getDeviceLoginMutationOptions(options));
+};
 
 /**
  * @summary Request a mock OTP for a phone number

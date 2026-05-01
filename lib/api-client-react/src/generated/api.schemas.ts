@@ -18,6 +18,13 @@ export interface ErrorResponse {
   code?: string;
 }
 
+export interface DeviceLoginBody {
+  /** 10-digit Indian phone number */
+  phone: string;
+  /** Browser/device fingerprint UUID stored in localStorage */
+  deviceId: string;
+}
+
 export interface OtpRequestBody {
   /** 10-digit Indian phone number */
   phone: string;

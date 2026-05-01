@@ -15,6 +15,26 @@ export const HealthCheckResponse = zod.object({
 });
 
 /**
+ * @summary Login without OTP using a remembered device fingerprint
+ */
+export const DeviceLoginBody = zod.object({
+  phone: zod.string().describe("10-digit Indian phone number"),
+  deviceId: zod
+    .string()
+    .describe("Browser\/device fingerprint UUID stored in localStorage"),
+});
+
+export const DeviceLoginResponse = zod.object({
+  user: zod.object({
+    id: zod.string(),
+    phone: zod.string(),
+    fullName: zod.string(),
+    role: zod.enum(["USER", "PARTNER", "ADMIN", "MARKETING"]),
+    isSuperAdmin: zod.boolean(),
+  }),
+});
+
+/**
  * @summary Request a mock OTP for a phone number
  */
 export const RequestOtpBody = zod.object({

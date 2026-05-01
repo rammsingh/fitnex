@@ -34,6 +34,31 @@ paths:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
 
+  /auth/device-login:
+    post:
+      operationId: deviceLogin
+      tags: [auth]
+      summary: Login without OTP using a remembered device fingerprint
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceLoginBody"
+      responses:
+        "200":
+          description: Device recognised — session created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSession"
+        "401":
+          description: Device not recognised
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /auth/otp/request:
     post:
       operationId: requestOtp
@@ -821,6 +846,17 @@ components:
         code:
           type: string
       required: [error]
+
+    DeviceLoginBody:
+      type: object
+      properties:
+        phone:
+          type: string
+          description: 10-digit Indian phone number
+        deviceId:
+          type: string
+          description: Browser/device fingerprint UUID stored in localStorage
+      required: [phone, deviceId]
 
     OtpRequestBody:
       type: object

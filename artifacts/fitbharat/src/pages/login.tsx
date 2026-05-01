@@ -1,17 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
-import { useRequestOtp, useVerifyOtp, useGetReferralByCode } from "@workspace/api-client-react";
+import { useRequestOtp, useVerifyOtp, useGetReferralByCode, useDeviceLogin } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import { Loader2, ArrowRight, Gift, MapPin, LocateFixed, CheckCircle2 } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Loader2, ArrowRight, Gift, MapPin, LocateFixed, CheckCircle2, Smartphone } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
-const DEVICE_KEY = "fb_device_id";
-const REF_KEY    = "fb_referral_code";
+const DEVICE_KEY   = "fb_device_id";
+const REF_KEY      = "fb_referral_code";
+const REMEMBER_KEY = "fb_remember_device";
 
 type Step = "PHONE" | "OTP_LOGIN" | "OTP_REGISTER";
+
+interface RememberedDevice { phone: string; deviceId: string; name?: string }
 
 function getOrCreateDeviceId(): string {
   let id = localStorage.getItem(DEVICE_KEY);
@@ -30,6 +34,11 @@ export default function Login() {
   const [phone, setPhone]     = useState("");
   const [otp, setOtp]         = useState("");
   const [devOtp, setDevOtp]   = useState<string | null>(null);
+  const [rememberMe, setRememberMe] = useState(true);
+
+  // Remembered device (loaded once from localStorage)
+  const [remembered, setRemembered]         = useState<RememberedDevice | null>(null);
+  const [autoLogging,  setAutoLogging]      = useState(false);
 
   // Registration-only fields
   const [fullName,     setFullName]     = useState("");
@@ -41,8 +50,20 @@ export default function Login() {
 
   const otpInputRef = useRef<HTMLInputElement>(null);
 
-  const requestOtp = useRequestOtp();
-  const verifyOtp  = useVerifyOtp();
+  const requestOtp  = useRequestOtp();
+  const verifyOtp   = useVerifyOtp();
+  const deviceLogin = useDeviceLogin();
+
+  // Load remembered device on mount
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(REMEMBER_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as RememberedDevice;
+        if (parsed.phone && parsed.deviceId) setRemembered(parsed);
+      }
+    } catch { /* ignore corrupt data */ }
+  }, []);
 
   // Pre-fill referral code from URL / localStorage
   useEffect(() => {
@@ -53,6 +74,28 @@ export default function Login() {
       localStorage.setItem(REF_KEY, refCode.toUpperCase());
     }
   }, []);
+
+  function handleDeviceLogin() {
+    if (!remembered) return;
+    setAutoLogging(true);
+    deviceLogin.mutate(
+      { data: { phone: remembered.phone, deviceId: remembered.deviceId } },
+      {
+        onSuccess: () => { setLocation("/"); },
+        onError:   () => {
+          setAutoLogging(false);
+          localStorage.removeItem(REMEMBER_KEY);
+          setRemembered(null);
+          toast({ title: "Device not recognised", description: "Please log in with your OTP.", variant: "destructive" });
+        },
+      },
+    );
+  }
+
+  function forgetDevice() {
+    localStorage.removeItem(REMEMBER_KEY);
+    setRemembered(null);
+  }
 
   // Validate referral code live
   const referralQuery = useGetReferralByCode(
@@ -112,8 +155,19 @@ export default function Login() {
         },
       },
       {
-        onSuccess: () => {
+        onSuccess: (data) => {
           localStorage.removeItem(REF_KEY);
+          if (rememberMe) {
+            const deviceId = getOrCreateDeviceId();
+            const entry: RememberedDevice = {
+              phone:    phone,
+              deviceId: deviceId,
+              name:     (data as { user?: { fullName?: string } }).user?.fullName ?? undefined,
+            };
+            localStorage.setItem(REMEMBER_KEY, JSON.stringify(entry));
+          } else {
+            localStorage.removeItem(REMEMBER_KEY);
+          }
           setLocation("/");
         },
         onError: (error: unknown) => {
@@ -178,6 +232,39 @@ export default function Login() {
             <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold text-2xl">F</div>
             <span className="font-bold text-2xl tracking-tight">FitBharat</span>
           </div>
+
+          {/* Remembered device — quick-login card */}
+          {step === "PHONE" && remembered && (
+            <Card className="border-primary/40 bg-primary/5">
+              <CardContent className="pt-4 pb-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                    <Smartphone className="w-4 h-4 text-primary" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold truncate">
+                      {remembered.name ?? remembered.phone}
+                    </p>
+                    <p className="text-xs text-muted-foreground">{remembered.phone} · remembered device</p>
+                  </div>
+                </div>
+                <div className="flex gap-2 mt-3">
+                  <Button
+                    className="flex-1"
+                    onClick={handleDeviceLogin}
+                    disabled={autoLogging}
+                  >
+                    {autoLogging
+                      ? <Loader2 className="w-4 h-4 animate-spin" />
+                      : "Continue without OTP"}
+                  </Button>
+                  <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={forgetDevice}>
+                    Not you?
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
           {/* Referral invite banner (only when referred via URL on phone step) */}
           {step === "PHONE" && referralCode && referrerName && (
@@ -257,6 +344,17 @@ export default function Login() {
                       </p>
                     )}
                   </div>
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      id="remember-login"
+                      checked={rememberMe}
+                      onCheckedChange={(v) => setRememberMe(!!v)}
+                    />
+                    <label htmlFor="remember-login" className="text-sm text-muted-foreground cursor-pointer select-none">
+                      Remember this device (skip OTP next time)
+                    </label>
+                  </div>
+
                   <Button
                     type="submit"
                     className="w-full h-12 text-lg font-semibold"
@@ -381,9 +479,20 @@ export default function Login() {
                     )}
                   </div>
 
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      id="remember-register"
+                      checked={rememberMe}
+                      onCheckedChange={(v) => setRememberMe(!!v)}
+                    />
+                    <label htmlFor="remember-register" className="text-sm text-muted-foreground cursor-pointer select-none">
+                      Remember this device (skip OTP next time)
+                    </label>
+                  </div>
+
                   <Button
                     type="submit"
-                    className="w-full h-12 text-lg font-semibold mt-2"
+                    className="w-full h-12 text-lg font-semibold"
                     disabled={verifyOtp.isPending || otp.length < 6 || !fullName.trim()}
                   >
                     {verifyOtp.isPending ? <Loader2 className="w-5 h-5 animate-spin" /> : "Create Account & Login"}

@@ -2,7 +2,7 @@
 
 ## Overview
 
-Full-stack fitness aggregator MVP. Users buy "Bharat Credits" (₹10 = 1 credit), discover nearby gyms/yoga studios on a map, atomically book slots, view wallet/ledger, and check in via rotating mock TOTP QR. Gym partners can list their facilities, manage slots, track earnings, request payouts, and receive in-app notifications. Includes a referral program, device-fingerprint fraud prevention, login geolocation tracking, and Vitest unit tests.
+Full-stack fitness aggregator MVP. Users buy "Bharat Credits" (₹10 = 1 credit), discover nearby gyms/yoga studios on a map, atomically book slots, view wallet/ledger, and check in via rotating mock TOTP QR. Gym partners can list their facilities, manage slots, track earnings, request payouts, and receive in-app notifications. Includes a referral program, device-fingerprint fraud prevention ("Remember this device" — skip OTP on recognised devices), split login/register flow (`isNewUser` routing), login geolocation tracking, notification system (7 types + broadcast), AI Content Studio for marketing, and 88 Vitest unit tests.
 
 ## Stack
 
@@ -47,11 +47,12 @@ Welcome bonus: 100 credits. Referral bonus: +10 to both sides.
 ## API Routes (all under /api)
 
 ### Auth
-- `POST /auth/otp/request` — send mock OTP
+- `POST /auth/otp/request` — send mock OTP; returns `{ sent, devOtp, isNewUser }` so frontend routes to login vs register form
 - `POST /auth/otp/verify` — verify OTP, create session, 100-credit welcome bonus, save `lat`/`lon` + `lastLoginAt`
+- `POST /auth/device-login` — skip OTP: verifies `deviceId` matches DB record, creates session (used by "Remember this device")
 - `POST /auth/logout`
 - `GET /me`
-- `PATCH /auth/me` — update `fullName` (authenticated)
+- `PATCH /me` — update `fullName` (authenticated)
 
 ### AI Marketing (ADMIN / MARKETING)
 - `POST /ai/marketing-content` — stream 3 ad/content variations (SSE); body: `{ gymName, goal, tone, channel }`
