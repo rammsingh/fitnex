@@ -18,7 +18,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
 import { useGetLeads, useCreateLead, useInviteLead, useAdminGetReferrals } from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { getGetLeadsQueryKey } from "@workspace/api-client-react";
 
 /* ── Promo Code types ──────────────────────────────────────────────── */
@@ -273,14 +273,16 @@ function PincodeDiscover({ existingLeads, onAddLead }: PincodeDiscoverProps) {
   const [dataSource,    setDataSource]    = useState<"local_db" | "overpass" | null>(null);
 
   // ── Cities list from DB ──────────────────────────────────────────────
-  const [cities, setCities] = useState<{ city: string; count: number }[]>([]);
-  useEffect(() => {
-    const base = import.meta.env.BASE_URL;
-    fetch(`${base}api/osm/cities`)
-      .then((r) => r.json())
-      .then((data: { city: string; count: number }[]) => setCities(data))
-      .catch(() => {});
-  }, []);
+  const { data: cities = [] } = useQuery<{ city: string; count: number }[]>({
+    queryKey:  ["osm-cities"],
+    queryFn:   () =>
+      fetch(`${import.meta.env.BASE_URL}api/osm/cities`, { credentials: "include" })
+        .then((r) => {
+          if (!r.ok) throw new Error(`${r.status}`);
+          return r.json() as Promise<{ city: string; count: number }[]>;
+        }),
+    staleTime: 5 * 60 * 1000, // cache 5 min
+  });
 
   // ── Promo email (single) ────────────────────────────────────────────
   const [emailModal,    setEmailModal]    = useState<{ open: boolean; place: DiscoveredPlace | null }>({ open: false, place: null });
@@ -482,34 +484,41 @@ function PincodeDiscover({ existingLeads, onAddLead }: PincodeDiscoverProps) {
 
             {/* City dropdown */}
             <div className="space-y-1 min-w-[150px] flex-1">
-              <label className="text-xs font-medium text-muted-foreground">City</label>
-              <select
-                value={selectedCity}
-                onChange={(e) => { setSelectedCity(e.target.value); setError(""); }}
-                className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring"
+              <label className="text-xs font-medium text-muted-foreground">
+                City {cities.length > 0 ? `(${cities.length})` : ""}
+              </label>
+              <Select
+                value={selectedCity || "__all__"}
+                onValueChange={(v) => { setSelectedCity(v === "__all__" ? "" : v); setError(""); }}
               >
-                <option value="">Select city…</option>
-                {cities.map((c) => (
-                  <option key={c.city} value={c.city}>
-                    {c.city} ({c.count})
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger className="h-9 text-sm">
+                  <SelectValue placeholder="Select city…" />
+                </SelectTrigger>
+                <SelectContent className="max-h-64">
+                  <SelectItem value="__all__">Select city…</SelectItem>
+                  {cities.map((c) => (
+                    <SelectItem key={c.city} value={c.city}>
+                      {c.city} ({c.count})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             {/* Facility Type */}
             <div className="space-y-1 min-w-[130px]">
               <label className="text-xs font-medium text-muted-foreground">Facility Type</label>
-              <select
-                value={typeFilter}
-                onChange={(e) => setTypeFilter(e.target.value)}
-                className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring"
-              >
-                <option value="ALL">All Types</option>
-                <option value="GYM">Gym</option>
-                <option value="YOGA">Yoga Studio</option>
-                <option value="CLUB">Club</option>
-              </select>
+              <Select value={typeFilter} onValueChange={setTypeFilter}>
+                <SelectTrigger className="h-9 text-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">All Types</SelectItem>
+                  <SelectItem value="GYM">Gym</SelectItem>
+                  <SelectItem value="YOGA">Yoga Studio</SelectItem>
+                  <SelectItem value="CLUB">Club</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             <Button

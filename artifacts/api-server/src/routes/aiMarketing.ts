@@ -71,7 +71,7 @@ No preamble — start directly with Variation 1.`;
     res.setHeader("X-Accel-Buffering", "no");
 
     const stream = await openai.chat.completions.create({
-      model: "gpt-5-mini",
+      model: "gpt-4o-mini",
       max_completion_tokens: 1024,
       messages: [
         { role: "system", content: systemPrompt },
@@ -130,7 +130,7 @@ Write it in second person ("You'll find…"). Keep it under 80 words. No bullet 
     res.setHeader("X-Accel-Buffering", "no");
 
     const stream = await openai.chat.completions.create({
-      model: "gpt-5-mini",
+      model: "gpt-4o-mini",
       max_completion_tokens: 256,
       messages: [{ role: "user", content: prompt }],
       stream: true,

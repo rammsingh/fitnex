@@ -125,7 +125,7 @@ Two search modes in the Lead Discovery tab:
 1. **By pincode** (6 digits) → Nominatim geocode → local DB (Haversine 5km) → fallback live Overpass
 2. **By city** (dropdown, 98 cities with count) → instant `GET /api/osm/facilities?city=...` query
 
-City dropdown is populated from `GET /api/osm/cities` on component mount. Selecting a city without a pincode triggers a city-scoped search returning up to 150 results instantly from the local DB.
+City dropdown is populated via `useQuery(["osm-cities"])` → `GET /api/osm/cities` (public, no auth). Uses the shadcn `Select` component for reliable rendering inside the Replit proxy iframe. The label shows `City (98)` when loaded. Selecting a city without a pincode triggers a city-scoped search returning up to 150 results instantly from the local DB.
 
 ## Admin Panel — Last Login Location
 
