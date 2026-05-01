@@ -1,15 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { useRequestOtp, useVerifyOtp, useGetReferralByCode } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import { Loader2, ArrowRight, Gift } from "lucide-react";
+import { Loader2, ArrowRight, Gift, MapPin, LocateFixed, CheckCircle2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 const DEVICE_KEY = "fb_device_id";
-const REF_KEY = "fb_referral_code";
+const REF_KEY    = "fb_referral_code";
+
+type Step = "PHONE" | "OTP_LOGIN" | "OTP_REGISTER";
 
 function getOrCreateDeviceId(): string {
   let id = localStorage.getItem(DEVICE_KEY);
@@ -21,33 +23,30 @@ function getOrCreateDeviceId(): string {
 }
 
 export default function Login() {
-  const [, setLocation] = useLocation();
-  const { toast } = useToast();
-  const [step, setStep] = useState<"PHONE" | "OTP">("PHONE");
-  const [phone, setPhone] = useState("");
-  const [otp, setOtp] = useState("");
-  const [fullName, setFullName] = useState("");
-  const [devOtp, setDevOtp] = useState<string | null>(null);
-  const [referralCode, setReferralCode] = useState<string>("");
+  const [, setLocation]       = useLocation();
+  const { toast }             = useToast();
+
+  const [step, setStep]       = useState<Step>("PHONE");
+  const [phone, setPhone]     = useState("");
+  const [otp, setOtp]         = useState("");
+  const [devOtp, setDevOtp]   = useState<string | null>(null);
+
+  // Registration-only fields
+  const [fullName,     setFullName]     = useState("");
+  const [city,         setCity]         = useState("");
+  const [referralCode, setReferralCode] = useState("");
   const [referrerName, setReferrerName] = useState<string | null>(null);
-  const [loginCoords, setLoginCoords] = useState<{ lat: number; lon: number } | null>(null);
+  const [coords,       setCoords]       = useState<{ lat: number; lon: number } | null>(null);
+  const [locating,     setLocating]     = useState(false);
+
+  const otpInputRef = useRef<HTMLInputElement>(null);
 
   const requestOtp = useRequestOtp();
-  const verifyOtp = useVerifyOtp();
+  const verifyOtp  = useVerifyOtp();
 
-  // Silently capture geolocation on mount — no prompt blocking, no error surfaced
+  // Pre-fill referral code from URL / localStorage
   useEffect(() => {
-    if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(
-      (pos) => setLoginCoords({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
-      () => { /* permission denied or unavailable — ignored silently */ },
-      { timeout: 8000, maximumAge: 60_000 },
-    );
-  }, []);
-
-  // Pre-fetch referral code from URL on mount
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
+    const params  = new URLSearchParams(window.location.search);
     const refCode = params.get("ref") || localStorage.getItem(REF_KEY) || "";
     if (refCode) {
       setReferralCode(refCode.toUpperCase());
@@ -55,55 +54,61 @@ export default function Login() {
     }
   }, []);
 
-  // Fetch referrer name when we have a code
+  // Validate referral code live
   const referralQuery = useGetReferralByCode(
     referralCode,
     { query: { enabled: referralCode.length >= 6, queryKey: ["referral", referralCode] } },
   );
-
   useEffect(() => {
-    if (referralQuery.data?.referrerName) {
-      setReferrerName(referralQuery.data.referrerName);
-    } else if (referralQuery.isError) {
-      setReferrerName(null);
-    }
+    if (referralQuery.data?.referrerName) setReferrerName(referralQuery.data.referrerName);
+    else if (referralQuery.isError) setReferrerName(null);
   }, [referralQuery.data, referralQuery.isError]);
+
+  // Focus OTP input when step changes
+  useEffect(() => {
+    if (step !== "PHONE") setTimeout(() => otpInputRef.current?.focus(), 100);
+  }, [step]);
 
   const handleRequestOtp = (e: React.FormEvent) => {
     e.preventDefault();
     if (phone.length < 10) return;
 
-    requestOtp.mutate({ data: { phone } }, {
-      onSuccess: (data) => {
-        setDevOtp(data.devOtp);
-        setStep("OTP");
+    requestOtp.mutate(
+      { data: { phone } },
+      {
+        onSuccess: (data) => {
+          setDevOtp(data.devOtp ?? null);
+          setStep(data.isNewUser ? "OTP_REGISTER" : "OTP_LOGIN");
+        },
+        onError: (error: unknown) => {
+          toast({
+            title:       "Could not send OTP",
+            description: (error as Error).message || "Please try again",
+            variant:     "destructive",
+          });
+        },
       },
-      onError: (error: any) => {
-        toast({
-          title: "Failed to request OTP",
-          description: error.message || "Please try again",
-          variant: "destructive",
-        });
-      },
-    });
+    );
   };
 
   const handleVerifyOtp = (e: React.FormEvent) => {
     e.preventDefault();
     if (otp.length < 6) return;
-
-    const deviceId = getOrCreateDeviceId();
+    if (step === "OTP_REGISTER" && !fullName.trim()) {
+      toast({ title: "Please enter your full name", variant: "destructive" });
+      return;
+    }
 
     verifyOtp.mutate(
       {
         data: {
           phone,
           otp,
-          fullName:     fullName || undefined,
-          deviceId,
+          fullName:     fullName.trim() || undefined,
+          deviceId:     getOrCreateDeviceId(),
           referralCode: referralCode || undefined,
-          lat:          loginCoords?.lat,
-          lon:          loginCoords?.lon,
+          lat:          coords?.lat,
+          lon:          coords?.lon,
         },
       },
       {
@@ -111,21 +116,51 @@ export default function Login() {
           localStorage.removeItem(REF_KEY);
           setLocation("/");
         },
-        onError: (error: any) => {
+        onError: (error: unknown) => {
           toast({
-            title: "Verification failed",
-            description: error.message || "Invalid OTP",
-            variant: "destructive",
+            title:       "Verification failed",
+            description: (error as Error).message || "Invalid OTP",
+            variant:     "destructive",
           });
         },
       },
     );
   };
 
+  const handleLocate = () => {
+    if (!navigator.geolocation) return;
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const { latitude: lat, longitude: lon } = pos.coords;
+        setCoords({ lat, lon });
+        setLocating(false);
+        try {
+          const r = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`,
+            { headers: { "Accept-Language": "en" } },
+          );
+          const d = await r.json() as { address?: { city?: string; town?: string; state_district?: string } };
+          const detected = d.address?.city || d.address?.town || d.address?.state_district || "";
+          if (detected && !city) setCity(detected);
+        } catch { /* ignore */ }
+      },
+      () => {
+        setLocating(false);
+        toast({ title: "Could not detect location", description: "Please type your city manually." });
+      },
+      { timeout: 10_000 },
+    );
+  };
+
+  const isRegister = step === "OTP_REGISTER";
+
   return (
     <div className="min-h-[100dvh] flex flex-col lg:flex-row w-full bg-background">
+
+      {/* Left hero */}
       <div className="hidden lg:flex flex-1 bg-primary items-center justify-center p-12 relative overflow-hidden">
-        <div className="absolute inset-0 opacity-10 bg-[url('https://www.transparenttextures.com/patterns/stardust.png')] mix-blend-overlay"></div>
+        <div className="absolute inset-0 opacity-10 bg-[url('https://www.transparenttextures.com/patterns/stardust.png')] mix-blend-overlay" />
         <div className="relative z-10 max-w-lg text-primary-foreground">
           <h1 className="text-6xl font-bold tracking-tighter mb-6">FitBharat</h1>
           <p className="text-2xl font-medium opacity-90 leading-tight">
@@ -134,119 +169,94 @@ export default function Login() {
         </div>
       </div>
 
+      {/* Right form panel */}
       <div className="flex-1 flex items-center justify-center p-4 sm:p-8">
-        <div className="w-full max-w-md space-y-8">
-          <div className="lg:hidden flex items-center gap-2 mb-12">
-            <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold text-2xl">
-              F
-            </div>
+        <div className="w-full max-w-md space-y-6">
+
+          {/* Mobile logo */}
+          <div className="lg:hidden flex items-center gap-2 mb-8">
+            <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold text-2xl">F</div>
             <span className="font-bold text-2xl tracking-tight">FitBharat</span>
           </div>
 
-          {/* Referral banner */}
-          {referralCode && referrerName && (
-            <div className="flex items-center gap-3 bg-green-50 border border-green-200 rounded-lg p-3 text-sm text-green-800">
-              <Gift className="w-5 h-5 flex-shrink-0 text-green-600" />
-              <span>
-                <strong>{referrerName}</strong> invited you! Sign up and both of you get{" "}
-                <strong>10 Bharat Credits (₹100)</strong>.
-              </span>
+          {/* Referral invite banner (only when referred via URL on phone step) */}
+          {step === "PHONE" && referralCode && referrerName && (
+            <div className="flex items-center gap-3 bg-green-50 border border-green-200 rounded-xl p-3 text-sm text-green-800">
+              <Gift className="w-5 h-5 shrink-0 text-green-600" />
+              <span><strong>{referrerName}</strong> invited you! Sign up and both of you earn <strong>10 Bharat Credits</strong>.</span>
             </div>
           )}
 
           <Card className="border-none shadow-xl bg-card/50 backdrop-blur-xl">
-            <CardHeader className="space-y-3 pb-8">
+            <CardHeader className="space-y-2 pb-6">
               <CardTitle className="text-3xl font-bold">
-                {step === "PHONE" ? "Get Started" : "Verify OTP"}
+                {step === "PHONE"     ? "Get Started"
+                  : isRegister       ? "Create Account"
+                  : "Welcome Back"}
               </CardTitle>
               <CardDescription className="text-base">
                 {step === "PHONE"
-                  ? "Enter your phone number to sign in or create an account."
-                  : `We sent a code to ${phone}`}
+                  ? "Enter your mobile number to sign in or create a new account."
+                  : isRegister
+                  ? `We sent a code to ${phone}. Fill in your details to get started.`
+                  : `Enter the 6-digit code we sent to ${phone}.`}
               </CardDescription>
             </CardHeader>
+
             <CardContent>
-              {step === "PHONE" ? (
-                <form onSubmit={handleRequestOtp} className="space-y-6">
+
+              {/* ── PHONE STEP ─────────────────────────────────────────── */}
+              {step === "PHONE" && (
+                <form onSubmit={handleRequestOtp} className="space-y-5">
                   <div className="space-y-2">
-                    <Label htmlFor="phone">Phone Number</Label>
+                    <Label htmlFor="phone">Mobile Number</Label>
                     <Input
                       id="phone"
                       type="tel"
+                      inputMode="numeric"
                       placeholder="e.g. 9876543210"
                       value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
+                      onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
                       className="text-lg h-12"
+                      autoFocus
                       required
                     />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="refCode">Referral Code (optional)</Label>
-                    <Input
-                      id="refCode"
-                      type="text"
-                      placeholder="e.g. ABCD1234"
-                      value={referralCode}
-                      onChange={(e) => {
-                        const val = e.target.value.toUpperCase();
-                        setReferralCode(val);
-                        setReferrerName(null);
-                        if (val) localStorage.setItem(REF_KEY, val);
-                      }}
-                      className="text-lg h-12 tracking-widest font-mono"
-                      maxLength={8}
-                    />
-                    {referralCode.length >= 6 && referralQuery.isSuccess && referrerName && (
-                      <p className="text-xs text-green-600 font-medium">
-                        Valid code from {referrerName}. You'll each get 10 credits!
-                      </p>
-                    )}
-                    {referralCode.length >= 6 && referralQuery.isError && (
-                      <p className="text-xs text-red-500">Code not found — double check it.</p>
-                    )}
                   </div>
                   <Button
                     type="submit"
                     className="w-full h-12 text-lg font-semibold"
                     disabled={requestOtp.isPending || phone.length < 10}
                   >
-                    {requestOtp.isPending ? <Loader2 className="w-5 h-5 animate-spin" /> : "Continue"}
-                    {!requestOtp.isPending && <ArrowRight className="w-5 h-5 ml-2" />}
+                    {requestOtp.isPending
+                      ? <Loader2 className="w-5 h-5 animate-spin" />
+                      : <><span>Continue</span><ArrowRight className="w-5 h-5 ml-2" /></>}
                   </Button>
                 </form>
-              ) : (
-                <form onSubmit={handleVerifyOtp} className="space-y-6">
+              )}
+
+              {/* ── OTP LOGIN (returning user — OTP only) ──────────────── */}
+              {step === "OTP_LOGIN" && (
+                <form onSubmit={handleVerifyOtp} className="space-y-5">
                   <div className="space-y-2">
                     <Label htmlFor="otp">6-Digit Code</Label>
                     <Input
                       id="otp"
+                      ref={otpInputRef}
                       type="text"
+                      inputMode="numeric"
                       maxLength={6}
-                      placeholder="123456"
+                      placeholder="······"
                       value={otp}
-                      onChange={(e) => setOtp(e.target.value)}
-                      className="text-lg h-12 tracking-widest"
+                      onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                      className="text-3xl h-14 tracking-[0.5em] text-center font-mono"
                       required
                     />
                     {devOtp && (
-                      <p className="text-xs text-muted-foreground mt-1">
-                        Dev hint: Use code <span className="font-mono font-bold text-primary">{devOtp}</span>
+                      <p className="text-xs text-muted-foreground">
+                        Dev hint: <span className="font-mono font-bold text-primary">{devOtp}</span>
                       </p>
                     )}
                   </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="fullName">Full Name (if new user)</Label>
-                    <Input
-                      id="fullName"
-                      type="text"
-                      placeholder="Jane Doe"
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      className="text-lg h-12"
-                    />
-                  </div>
-
                   <Button
                     type="submit"
                     className="w-full h-12 text-lg font-semibold"
@@ -254,29 +264,155 @@ export default function Login() {
                   >
                     {verifyOtp.isPending ? <Loader2 className="w-5 h-5 animate-spin" /> : "Verify & Login"}
                   </Button>
-
                   <div className="text-center">
-                    <Button
-                      variant="link"
-                      type="button"
-                      onClick={() => setStep("PHONE")}
-                      className="text-muted-foreground"
-                    >
-                      Change phone number
-                    </Button>
+                    <button type="button" onClick={() => { setStep("PHONE"); setOtp(""); }} className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                      ← Change number
+                    </button>
                   </div>
                 </form>
               )}
+
+              {/* ── OTP REGISTER (new user — full form) ────────────────── */}
+              {step === "OTP_REGISTER" && (
+                <form onSubmit={handleVerifyOtp} className="space-y-4">
+
+                  {/* OTP */}
+                  <div className="space-y-2">
+                    <Label htmlFor="otp">Verification Code</Label>
+                    <Input
+                      id="otp"
+                      ref={otpInputRef}
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      placeholder="······"
+                      value={otp}
+                      onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                      className="text-3xl h-14 tracking-[0.5em] text-center font-mono"
+                      required
+                    />
+                    {devOtp && (
+                      <p className="text-xs text-muted-foreground">
+                        Dev hint: <span className="font-mono font-bold text-primary">{devOtp}</span>
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Full Name */}
+                  <div className="space-y-2">
+                    <Label htmlFor="fullName">
+                      Full Name <span className="text-destructive text-xs">*</span>
+                    </Label>
+                    <Input
+                      id="fullName"
+                      type="text"
+                      placeholder="Rahul Sharma"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      className="h-11"
+                      required
+                    />
+                  </div>
+
+                  {/* City + detect location */}
+                  <div className="space-y-2">
+                    <Label htmlFor="city">Your City</Label>
+                    <div className="flex gap-2">
+                      <div className="relative flex-1">
+                        <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                        <Input
+                          id="city"
+                          type="text"
+                          placeholder="e.g. Delhi, Bengaluru…"
+                          value={city}
+                          onChange={(e) => setCity(e.target.value)}
+                          className="h-11 pl-9"
+                        />
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className={`h-11 w-11 shrink-0 ${coords ? "border-green-500 text-green-600" : ""}`}
+                        onClick={handleLocate}
+                        disabled={locating}
+                        title="Detect my location"
+                      >
+                        {locating
+                          ? <Loader2 className="w-4 h-4 animate-spin" />
+                          : coords
+                          ? <CheckCircle2 className="w-4 h-4" />
+                          : <LocateFixed className="w-4 h-4" />}
+                      </Button>
+                    </div>
+                    {coords && (
+                      <p className="text-xs text-green-600 flex items-center gap-1">
+                        <CheckCircle2 className="w-3 h-3" /> Location captured — we'll show gyms near you.
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Referral / Promo Code */}
+                  <div className="space-y-2">
+                    <Label htmlFor="refCode">
+                      Referral / Promo Code <span className="text-muted-foreground text-xs">(optional)</span>
+                    </Label>
+                    <Input
+                      id="refCode"
+                      type="text"
+                      placeholder="e.g. ABCD1234"
+                      value={referralCode}
+                      onChange={(e) => {
+                        const val = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+                        setReferralCode(val);
+                        setReferrerName(null);
+                        if (val) localStorage.setItem(REF_KEY, val);
+                      }}
+                      className="h-11 tracking-widest font-mono"
+                      maxLength={8}
+                    />
+                    {referralCode.length >= 6 && referralQuery.isSuccess && referrerName && (
+                      <p className="text-xs text-green-600 font-medium flex items-center gap-1">
+                        <Gift className="w-3 h-3" /> Valid! You and {referrerName} will each earn 10 credits.
+                      </p>
+                    )}
+                    {referralCode.length >= 6 && referralQuery.isError && (
+                      <p className="text-xs text-red-500">Code not found — double-check it.</p>
+                    )}
+                  </div>
+
+                  <Button
+                    type="submit"
+                    className="w-full h-12 text-lg font-semibold mt-2"
+                    disabled={verifyOtp.isPending || otp.length < 6 || !fullName.trim()}
+                  >
+                    {verifyOtp.isPending ? <Loader2 className="w-5 h-5 animate-spin" /> : "Create Account & Login"}
+                  </Button>
+
+                  <div className="text-center">
+                    <button type="button" onClick={() => { setStep("PHONE"); setOtp(""); }} className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                      ← Change number
+                    </button>
+                  </div>
+                </form>
+              )}
+
             </CardContent>
           </Card>
 
-          {/* Powered By */}
-          <div className="flex items-center justify-center gap-2 pt-4 text-[11px] text-muted-foreground">
+          {/* Step progress dots */}
+          <div className="flex items-center justify-center gap-2">
+            <div className={`w-2 h-2 rounded-full transition-colors ${step === "PHONE" ? "bg-primary" : "bg-primary/40"}`} />
+            <div className={`w-2 h-2 rounded-full transition-colors ${step !== "PHONE" ? "bg-primary" : "bg-primary/30"}`} />
+          </div>
+
+          {/* Powered by */}
+          <div className="flex items-center justify-center gap-2 pt-1 text-[11px] text-muted-foreground">
             <span className="opacity-60">Powered by</span>
             <img src="/rks-logo.png" alt="RKS Global" className="h-4 w-4 object-contain opacity-70" />
             <span className="font-semibold text-foreground/60">RKS Global AI Consulting Pvt. Ltd.</span>
           </div>
-          <div className="text-center text-[10px] text-muted-foreground opacity-50 -mt-1">
+          <div className="text-center text-[10px] text-muted-foreground opacity-50 -mt-3">
             Greater Noida, Uttar Pradesh
           </div>
         </div>

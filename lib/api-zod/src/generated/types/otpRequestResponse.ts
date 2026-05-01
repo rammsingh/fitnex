@@ -10,4 +10,6 @@ export interface OtpRequestResponse {
   sent: boolean;
   /** Mock OTP returned in dev (always "123456") */
   devOtp: string;
+  /** True if no account exists for this phone number (show registration form) */
+  isNewUser: boolean;
 }

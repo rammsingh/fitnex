@@ -838,7 +838,10 @@ components:
         devOtp:
           type: string
           description: Mock OTP returned in dev (always "123456")
-      required: [sent, devOtp]
+        isNewUser:
+          type: boolean
+          description: True if no account exists for this phone number (show registration form)
+      required: [sent, devOtp, isNewUser]
 
     OtpVerifyBody:
       type: object

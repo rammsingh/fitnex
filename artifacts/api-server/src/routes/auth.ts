@@ -65,8 +65,15 @@ router.post("/auth/otp/request", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Phone must be a 10-digit number" });
     return;
   }
-  req.log.info({ phone }, "OTP requested (mock)");
-  res.json({ sent: true, devOtp: MOCK_OTP });
+
+  // Check if user already exists so the frontend can show login vs registration form
+  const [existing] = await db
+    .select({ id: usersTable.id })
+    .from(usersTable)
+    .where(eq(usersTable.phone, phone));
+
+  req.log.info({ phone, isNewUser: !existing }, "OTP requested (mock)");
+  res.json({ sent: true, devOtp: MOCK_OTP, isNewUser: !existing });
 });
 
 // ── OTP Verify ──────────────────────────────────────────────────────────────

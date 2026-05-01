@@ -24,6 +24,11 @@ export const RequestOtpBody = zod.object({
 export const RequestOtpResponse = zod.object({
   sent: zod.boolean(),
   devOtp: zod.string().describe('Mock OTP returned in dev (always \"123456\")'),
+  isNewUser: zod
+    .boolean()
+    .describe(
+      "True if no account exists for this phone number (show registration form)",
+    ),
 });
 
 /**
