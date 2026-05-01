@@ -97,6 +97,7 @@ interface DiscoveredPlace {
   website: string;
   lat: number;
   lon: number;
+  distanceKm?: number;
 }
 
 const NOMINATIM = "https://nominatim.openstreetmap.org/search";
@@ -170,6 +171,46 @@ function osmToPlace(el: OsmElement): DiscoveredPlace | null {
   };
 }
 
+// Query our pre-seeded local database via the backend API
+async function queryLocalDB(
+  lat: number,
+  lon: number,
+  type: string,
+  radius = 5,
+): Promise<DiscoveredPlace[]> {
+  const params = new URLSearchParams({
+    lat:    String(lat),
+    lon:    String(lon),
+    radius: String(radius),
+    type,
+    limit:  "80",
+  });
+  const base = import.meta.env.BASE_URL;
+  const r = await fetch(`${base}api/discover/near?${params.toString()}`);
+  if (!r.ok) return [];
+  const data: {
+    total: number;
+    source: string;
+    results: {
+      id: number; name: string; type: string; city: string;
+      region: string; address: string; phone: string; website: string;
+      latitude: number; longitude: number; distanceKm: number;
+    }[];
+  } = await r.json();
+  return data.results.map((row) => ({
+    osmId:      row.id,
+    name:       row.name,
+    type:       row.type as "GYM" | "YOGA" | "CLUB",
+    city:       row.city,
+    address:    row.address,
+    phone:      row.phone,
+    website:    row.website,
+    lat:        row.latitude,
+    lon:        row.longitude,
+    distanceKm: row.distanceKm,
+  }));
+}
+
 /* ── Pincode Discover Component ────────────────────────────────────── */
 interface PincodeDiscoverProps {
   existingLeads: { name: string }[];
@@ -194,16 +235,36 @@ function PincodeDiscover({ existingLeads, onAddLead }: PincodeDiscoverProps) {
   const [searched,   setSearched]   = useState(false);
   const [collapsed,  setCollapsed]  = useState(false);
   const [addedIds,   setAddedIds]   = useState<Set<number>>(new Set());
+  const [dataSource, setDataSource] = useState<"local_db" | "overpass" | null>(null);
 
   const existingNames = new Set(existingLeads.map((l) => l.name.toLowerCase()));
 
   const handleSearch = useCallback(async () => {
     if (pincode.length !== 6) { setError("Enter a valid 6-digit pincode"); return; }
-    setLoading(true); setError(""); setPlaces([]); setSearched(false);
+    setLoading(true); setError(""); setPlaces([]); setSearched(false); setDataSource(null);
     try {
       const geo = await geocodePincode(pincode);
       if (!geo) { setError("Pincode not found. Try a different pincode."); setLoading(false); return; }
 
+      // ── 1. Try local DB first (fast, no external API call) ──────────
+      const localResults = await queryLocalDB(geo.lat, geo.lon, typeFilter, 5);
+      if (localResults.length > 0) {
+        const seen = new Set<string>();
+        const deduped: DiscoveredPlace[] = [];
+        for (const p of localResults) {
+          const key = p.name.toLowerCase();
+          if (seen.has(key)) continue;
+          seen.add(key);
+          if (!p.city) p.city = geo.city;
+          deduped.push(p);
+        }
+        setPlaces(deduped);
+        setDataSource("local_db");
+        setSearched(true);
+        return;
+      }
+
+      // ── 2. Fallback: live Overpass query for unknown areas ──────────
       const query = buildOverpassQuery(geo.lat, geo.lon, typeFilter);
       const resp  = await fetch(OVERPASS, {
         method:  "POST",
@@ -224,6 +285,7 @@ function PincodeDiscover({ existingLeads, onAddLead }: PincodeDiscoverProps) {
         results.push(place);
       }
       setPlaces(results);
+      setDataSource("overpass");
       setSearched(true);
     } catch {
       setError("Search failed — please check your network and try again.");
@@ -306,12 +368,21 @@ function PincodeDiscover({ existingLeads, onAddLead }: PincodeDiscoverProps) {
           {/* Results */}
           {searched && !loading && (
             <div className="space-y-2">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between flex-wrap gap-2">
                 <p className="text-sm font-medium text-muted-foreground">
                   {places.length === 0
-                    ? "No fitness facilities found near this pincode in OpenStreetMap data."
+                    ? "No fitness facilities found near this pincode."
                     : `Found ${places.length} facilit${places.length === 1 ? "y" : "ies"} near ${pincode}`}
                 </p>
+                {dataSource && places.length > 0 && (
+                  <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                    dataSource === "local_db"
+                      ? "bg-green-100 text-green-800"
+                      : "bg-blue-100 text-blue-800"
+                  }`}>
+                    {dataSource === "local_db" ? "⚡ FitBharat Database" : "🌐 Live OpenStreetMap"}
+                  </span>
+                )}
               </div>
 
               {places.map((p) => {
@@ -327,6 +398,11 @@ function PincodeDiscover({ existingLeads, onAddLead }: PincodeDiscoverProps) {
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-semibold text-sm">{p.name}</span>
                         <span className="text-xs px-1.5 py-0.5 rounded bg-yellow-100 text-yellow-800 font-medium">{typeLabel}</span>
+                        {p.distanceKm !== undefined && (
+                          <span className="text-xs px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 font-medium">
+                            {p.distanceKm < 1 ? `${Math.round(p.distanceKm * 1000)} m` : `${p.distanceKm.toFixed(1)} km`}
+                          </span>
+                        )}
                         {alreadyLead && (
                           <span className="text-xs px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 font-medium">Already tracked</span>
                         )}
@@ -373,8 +449,9 @@ function PincodeDiscover({ existingLeads, onAddLead }: PincodeDiscoverProps) {
 
           {!searched && !loading && (
             <p className="text-xs text-muted-foreground">
-              Enter any Indian pincode and search to discover gyms, yoga studios, and clubs from real-world map data.
-              Click "Add as Lead" to track them and send an invite email.
+              Enter any Indian pincode and search to discover gyms, yoga studios, and clubs.
+              Results for Delhi NCR, Mumbai, and Bengaluru are served from our local database (instant).
+              Other areas use live OpenStreetMap data. Click "Add as Lead" to track and invite them.
             </p>
           )}
         </CardContent>

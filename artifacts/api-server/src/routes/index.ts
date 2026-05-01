@@ -11,6 +11,7 @@ import adminPanelRouter from "./adminPanel";
 import partnerDeskRouter from "./partnerDesk";
 import controlTowerRouter from "./controlTower";
 import leadsRouter from "./leads";
+import discoverRouter from "./discover";
 
 const router: IRouter = Router();
 
@@ -26,5 +27,6 @@ router.use(adminPanelRouter);
 router.use(partnerDeskRouter);
 router.use(controlTowerRouter);
 router.use(leadsRouter);
+router.use(discoverRouter);
 
 export default router;

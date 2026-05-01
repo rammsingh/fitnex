@@ -8,3 +8,4 @@ export * from "./sessions";
 export * from "./payouts";
 export * from "./notifications";
 export * from "./leads";
+export * from "./osmLocations";
