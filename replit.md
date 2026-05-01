@@ -136,12 +136,25 @@ The Control Tower Users tab shows a "Last Login" column with:
 
 ## Notification Events
 
-| Type | Trigger |
-|---|---|
-| BOOKING_NEW | Someone books a slot at partner's facility |
-| BOOKING_CANCELLED | A booking is cancelled |
-| PAYOUT_REQUESTED | Partner requests payout |
-| PAYOUT_PAID | Ops marks payout as settled |
+| Type | Icon | Recipient | Trigger |
+|---|---|---|---|
+| BOOKING_NEW | 🏋️ | Partner | User books a slot at their facility |
+| BOOKING_CANCELLED | ❌ | Partner | A booking at their facility is cancelled |
+| PAYOUT_REQUESTED | ⏳ | Partner | Partner requests a payout |
+| PAYOUT_PAID | 💰 | Partner | Ops marks payout as settled |
+| PARTNER_REQUEST | 🤝 | All ADMIN + MARKETING users | New partner registration form submitted |
+| BOOKING_REMINDER | ⏰ | User | Cron fires 55-65 min before a booking's slot start time |
+| PROMO_OFFER | 🎁 | All users | Marketing broadcasts a promo via `/notifications/broadcast` |
+
+### Notification Routes
+- `GET /admin/notifications` — all notifications for logged-in user (unreadOnly query param)
+- `GET /admin/notifications/unread-count` — `{ count }` (polled every 15s by bell)
+- `POST /admin/notifications/read-all` — mark all read
+- `POST /admin/notifications/:id/read` — mark one read
+- `POST /notifications/broadcast` — ADMIN/MARKETING only; sends PROMO_OFFER to all users; body: `{ title, body }`
+
+### Booking Reminder Cron
+Runs every 5 minutes at server startup. Finds non-cancelled bookings whose slot starts in 55–65 minutes, de-duplicates using the existing notifications table, and creates a `BOOKING_REMINDER` for the booking user.
 
 ## Background Jobs
 

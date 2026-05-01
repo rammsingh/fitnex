@@ -1222,7 +1222,97 @@ function PromoCodes() {
           })}
         </div>
       </section>
+
+      {/* Broadcast Notification */}
+      <BroadcastNotification />
     </div>
+  );
+}
+
+/* ── Broadcast Notification card (used inside PromoCodes tab) ─────── */
+function BroadcastNotification() {
+  const [title,   setTitle]   = useState("");
+  const [body,    setBody]    = useState("");
+  const [sending, setSending] = useState(false);
+  const [result,  setResult]  = useState<{ sent: number; total: number } | null>(null);
+  const [error,   setError]   = useState("");
+
+  async function handleSend() {
+    if (!title.trim() || !body.trim()) { setError("Please fill in both title and message."); return; }
+    setSending(true);
+    setResult(null);
+    setError("");
+    try {
+      const base = import.meta.env.BASE_URL;
+      const res  = await fetch(`${base}api/notifications/broadcast`, {
+        method:      "POST",
+        headers:     { "Content-Type": "application/json" },
+        credentials: "include",
+        body:        JSON.stringify({ title: title.trim(), body: body.trim() }),
+      });
+      if (!res.ok) { const d = await res.json() as { error?: string }; setError(d.error ?? "Failed"); return; }
+      const data = await res.json() as { sent: number; total: number };
+      setResult(data);
+      setTitle("");
+      setBody("");
+    } catch {
+      setError("Network error. Please try again.");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <Card className="border-orange-200 bg-orange-50/40">
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <span className="text-lg">🎁</span>
+          Broadcast Promo Notification
+        </CardTitle>
+        <p className="text-xs text-muted-foreground">Send a promotional notification to all FitBharat users instantly.</p>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {result && (
+          <div className="flex items-center gap-2 text-sm text-green-700 bg-green-50 border border-green-200 rounded-lg px-3 py-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            Sent to {result.sent} of {result.total} users successfully!
+          </div>
+        )}
+        {error && (
+          <div className="flex items-center gap-2 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            {error}
+          </div>
+        )}
+        <div className="space-y-1">
+          <Label className="text-xs">Notification Title</Label>
+          <Input
+            placeholder="e.g. 🔥 50% off this weekend only!"
+            value={title}
+            onChange={(e) => { setTitle(e.target.value); setError(""); }}
+            maxLength={120}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">Message</Label>
+          <textarea
+            className="w-full min-h-[80px] rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring resize-none"
+            placeholder="Book any gym this weekend and get 10 bonus Bharat Credits — limited slots!"
+            value={body}
+            onChange={(e) => { setBody(e.target.value); setError(""); }}
+            maxLength={500}
+          />
+          <p className="text-[10px] text-muted-foreground text-right">{body.length}/500</p>
+        </div>
+        <Button
+          onClick={() => void handleSend()}
+          disabled={sending || !title.trim() || !body.trim()}
+          className="bg-orange-500 hover:bg-orange-600 text-white"
+        >
+          {sending ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Sending…</> : <><Send className="w-4 h-4 mr-2" /> Send to All Users</>}
+        </Button>
+      </CardContent>
+    </Card>
   );
 }
 

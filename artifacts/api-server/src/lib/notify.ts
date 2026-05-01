@@ -1,11 +1,14 @@
-import { eq } from "drizzle-orm";
-import { db, notificationsTable, facilitiesTable, slotsTable } from "@workspace/db";
+import { eq, inArray } from "drizzle-orm";
+import { db, notificationsTable, facilitiesTable, slotsTable, usersTable } from "@workspace/db";
 
-type NotifType =
+export type NotifType =
   | "BOOKING_NEW"
   | "BOOKING_CANCELLED"
   | "PAYOUT_REQUESTED"
-  | "PAYOUT_PAID";
+  | "PAYOUT_PAID"
+  | "PARTNER_REQUEST"
+  | "BOOKING_REMINDER"
+  | "PROMO_OFFER";
 
 interface CreateNotifOpts {
   userId: string;
@@ -65,4 +68,66 @@ export async function notifyFacilityOwnerForBooking(
       metadata: { slotId },
     });
   }
+}
+
+/**
+ * Notify all ADMIN and MARKETING users that a new partner has registered.
+ * Fire-and-forget — caller should not await.
+ */
+export async function notifyAdminsAndMarketing(opts: {
+  facilityName: string;
+  ownerName: string;
+  phone: string;
+  city?: string;
+  type?: string;
+}) {
+  const admins = await db
+    .select({ id: usersTable.id })
+    .from(usersTable)
+    .where(inArray(usersTable.role, ["ADMIN", "MARKETING"]));
+
+  if (admins.length === 0) return;
+
+  const typeLabel = opts.type ?? "Gym";
+  const cityPart  = opts.city ? ` in ${opts.city}` : "";
+
+  await Promise.allSettled(
+    admins.map((a) =>
+      createNotification({
+        userId: a.id,
+        type:   "PARTNER_REQUEST",
+        title:  `New partner request — ${opts.facilityName}`,
+        body:   `${opts.ownerName} (${opts.phone}) submitted a ${typeLabel} registration${cityPart}. Review and onboard.`,
+        metadata: { phone: opts.phone, facilityName: opts.facilityName },
+      }),
+    ),
+  );
+}
+
+/**
+ * Create a BOOKING_REMINDER notification for a user.
+ */
+export async function createBookingReminder(opts: {
+  userId: string;
+  bookingId: string;
+  facilityName: string;
+  startTime: Date;
+  creditsCharged: number;
+}) {
+  const when = opts.startTime.toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: "Asia/Kolkata",
+  });
+
+  await createNotification({
+    userId: opts.userId,
+    type:   "BOOKING_REMINDER",
+    title:  `Reminder: ${opts.facilityName} in 1 hour`,
+    body:   `Your session at ${opts.facilityName} starts at ${when}. Get ready — don't forget your water bottle!`,
+    metadata: { bookingId: opts.bookingId, creditsCharged: opts.creditsCharged },
+  });
 }

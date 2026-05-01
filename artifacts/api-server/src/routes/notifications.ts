@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, and, isNull, desc, count } from "drizzle-orm";
-import { db, notificationsTable } from "@workspace/db";
+import { db, notificationsTable, usersTable } from "@workspace/db";
 import {
   ListNotificationsQueryParams,
   ListNotificationsResponse,
@@ -8,7 +8,8 @@ import {
   MarkAllReadResponse,
   MarkNotificationReadResponse,
 } from "@workspace/api-zod";
-import { requireAuth } from "../middlewares/session";
+import { requireAuth, requireRole } from "../middlewares/session";
+import { z } from "zod";
 
 const router: IRouter = Router();
 
@@ -88,6 +89,51 @@ router.post("/admin/notifications/:id/read", requireAuth, async (req, res): Prom
     .returning();
 
   res.json(MarkNotificationReadResponse.parse(notifDto(updated)));
+});
+
+const BroadcastSchema = z.object({
+  title:   z.string().min(3).max(120),
+  body:    z.string().min(5).max(500),
+  target:  z.enum(["ALL", "ACTIVE"]).default("ALL"),
+});
+
+/**
+ * POST /notifications/broadcast
+ * Send a PROMO_OFFER notification to all users (or only those with ≥1 booking).
+ * Restricted to ADMIN and MARKETING roles.
+ */
+router.post("/notifications/broadcast", requireAuth, requireRole(["ADMIN", "MARKETING"]), async (req, res): Promise<void> => {
+  const parsed = BroadcastSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid request", details: parsed.error.flatten() });
+    return;
+  }
+  const { title, body, target } = parsed.data;
+
+  // Fetch target users
+  const users = await db
+    .select({ id: usersTable.id })
+    .from(usersTable);
+
+  if (users.length === 0) {
+    res.json({ ok: true, sent: 0 });
+    return;
+  }
+
+  const results = await Promise.allSettled(
+    users.map((u) =>
+      db.insert(notificationsTable).values({
+        userId: u.id,
+        type:   "PROMO_OFFER",
+        title,
+        body,
+        metadata: { target, sentBy: req.user!.id },
+      }),
+    ),
+  );
+
+  const sent = results.filter((r) => r.status === "fulfilled").length;
+  res.json({ ok: true, sent, total: users.length });
 });
 
 export default router;

@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
+import { notifyAdminsAndMarketing } from "../lib/notify";
 import { db, leadsTable } from "@workspace/db";
 import { requireRole } from "../middlewares/session";
 import { sendInviteEmail, sendSalesAlert } from "../lib/email";
@@ -115,6 +116,9 @@ router.post("/partner-register", async (req, res): Promise<void> => {
   const { facilityName, ownerName, email, phone, type, address, city, pincode, refLeadId } = parsed.data;
 
   await sendSalesAlert({ facilityName, ownerName, email, phone, type, address, city, pincode, refLeadId });
+
+  // Fire-and-forget: notify all Admin/Marketing users of new partner request
+  notifyAdminsAndMarketing({ facilityName, ownerName, phone, city, type }).catch(() => {});
 
   if (refLeadId) {
     const refId = Array.isArray(refLeadId) ? refLeadId[0] : refLeadId;

@@ -14,10 +14,13 @@ import { Badge } from "@/components/ui/badge";
 import { format, formatDistanceToNow } from "date-fns";
 
 const TYPE_ICON: Record<string, string> = {
-  BOOKING_NEW: "🏋️",
+  BOOKING_NEW:       "🏋️",
   BOOKING_CANCELLED: "❌",
-  PAYOUT_REQUESTED: "⏳",
-  PAYOUT_PAID: "💰",
+  BOOKING_REMINDER:  "⏰",
+  PAYOUT_REQUESTED:  "⏳",
+  PAYOUT_PAID:       "💰",
+  PARTNER_REQUEST:   "🤝",
+  PROMO_OFFER:       "🎁",
 };
 
 export default function NotificationBell() {
@@ -104,7 +107,7 @@ export default function NotificationBell() {
           <div className="flex items-center justify-between px-4 py-3 border-b bg-card">
             <div className="flex items-center gap-2">
               <BellRing className="w-4 h-4 text-primary" />
-              <span className="font-semibold text-sm">Partner Inbox</span>
+              <span className="font-semibold text-sm">Notifications</span>
               {count > 0 && (
                 <Badge variant="destructive" className="text-[10px] h-4 px-1">
                   {count}

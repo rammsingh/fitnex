@@ -1346,7 +1346,7 @@ components:
           type: string
         type:
           type: string
-          enum: [BOOKING_NEW, BOOKING_CANCELLED, PAYOUT_REQUESTED, PAYOUT_PAID]
+          enum: [BOOKING_NEW, BOOKING_CANCELLED, PAYOUT_REQUESTED, PAYOUT_PAID, PARTNER_REQUEST, BOOKING_REMINDER, PROMO_OFFER]
         title:
           type: string
         body:
