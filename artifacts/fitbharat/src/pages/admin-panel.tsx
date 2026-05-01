@@ -59,6 +59,7 @@ interface FacilityRecord {
   address: string;
   baseCreditCost: number;
   ownerId: string;
+  ownerPhone?: string | null;
 }
 
 interface BookingAnalytic {
@@ -308,8 +309,9 @@ function FacilityRegistryTab() {
             <tr>
               <th className="px-4 py-2 text-left">Name</th>
               <th className="px-4 py-2 text-left">Type</th>
-              <th className="px-4 py-2 text-left">City</th>
+              <th className="px-4 py-2 text-left">Mobile Number</th>
               <th className="px-4 py-2 text-left">Base Cost</th>
+              <th className="px-4 py-2 text-left">City</th>
               <th className="px-4 py-2 text-left">Address</th>
             </tr>
           </thead>
@@ -326,8 +328,11 @@ function FacilityRegistryTab() {
                     {f.type === "GYM" ? "Gym" : f.type === "YOGA" ? "Yoga" : "Club"}
                   </span>
                 </td>
-                <td className="px-4 py-2.5 text-xs text-muted-foreground">{f.city}</td>
+                <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">
+                  {f.ownerPhone ?? <span className="text-gray-400 italic">—</span>}
+                </td>
                 <td className="px-4 py-2.5 font-semibold text-primary">{f.baseCreditCost} Cr</td>
+                <td className="px-4 py-2.5 text-xs text-muted-foreground">{f.city}</td>
                 <td className="px-4 py-2.5 text-xs text-muted-foreground truncate max-w-[200px]">{f.address}</td>
               </tr>
             ))}

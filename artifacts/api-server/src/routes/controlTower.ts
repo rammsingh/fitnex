@@ -82,10 +82,12 @@ router.get(
         address:         facilitiesTable.address,
         baseCreditCost:  facilitiesTable.baseCreditCost,
         ownerId:         facilitiesTable.ownerId,
+        ownerPhone:      usersTable.phone,
         latitude:        facilitiesTable.latitude,
         longitude:       facilitiesTable.longitude,
       })
       .from(facilitiesTable)
+      .leftJoin(usersTable, eq(usersTable.id, facilitiesTable.ownerId))
       .orderBy(facilitiesTable.name);
 
     res.json(facilities);
