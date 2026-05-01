@@ -119,6 +119,109 @@ export interface RegistrationInfo {
   refLeadId?: string;
 }
 
+export interface PromoEmailInfo {
+  to: string;
+  facilityName: string;
+  facilityAddress?: string;
+  ownerName?: string;
+  city?: string;
+  refId?: string;
+}
+
+export async function sendPromoEmail(info: PromoEmailInfo): Promise<void> {
+  const joinLink = info.refId
+    ? `${APP_URL}/partner-register?ref=${info.refId}`
+    : `${APP_URL}/partner-register`;
+
+  const greeting = info.ownerName ? `Hi ${info.ownerName},` : "Hi Gym Manager,";
+  const addressLine = info.facilityAddress
+    ? `your facility at <strong>${info.facilityAddress}${info.city ? `, ${info.city}` : ""}</strong>`
+    : `your facility`;
+
+  const html = `
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><style>
+  body { font-family: Arial, sans-serif; color: #222; background: #f9f9f9; padding: 0; margin: 0; }
+  .container { max-width: 600px; margin: 32px auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 16px rgba(0,0,0,0.08); }
+  .header { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); color: #fff; padding: 32px 36px; }
+  .header h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: -0.3px; }
+  .header p { margin: 0; opacity: 0.75; font-size: 13px; }
+  .body { padding: 36px; line-height: 1.7; }
+  .section-title { font-size: 16px; font-weight: bold; margin: 24px 0 12px; color: #1a1a2e; }
+  .benefit { display: flex; align-items: flex-start; margin-bottom: 10px; gap: 10px; }
+  .benefit-icon { font-size: 18px; flex-shrink: 0; margin-top: 2px; }
+  .benefit-text { font-size: 14px; color: #444; }
+  .highlight { background: #FFF8E1; border-left: 4px solid #F4A261; padding: 14px 18px; border-radius: 0 8px 8px 0; margin: 20px 0; font-size: 14px; }
+  .cta { text-align: center; margin: 32px 0 20px; }
+  .cta a { background: linear-gradient(135deg, #F4A261, #E76F51); color: #fff; padding: 16px 44px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 16px; display: inline-block; letter-spacing: 0.3px; }
+  .footer { background: #f4f4f4; padding: 20px 36px; font-size: 12px; color: #888; text-align: center; border-top: 1px solid #eee; }
+  .footer strong { color: #555; }
+  p { margin: 0 0 14px; font-size: 14px; color: #333; }
+</style></head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>🚀 Boost your gym's reach with RKS Gym (FitBharat)</h1>
+    <p>RKS Global AI Consulting · Enterprise Fitness Aggregator</p>
+  </div>
+  <div class="body">
+    <p>${greeting}</p>
+    <p>I hope you're having a high-energy week!</p>
+    <p>I am reaching out from <strong>RKS Global AI Consulting</strong> regarding our latest platform, <strong>RKS Gym (FitBharat)</strong>. We are currently building an enterprise-scale fitness aggregator designed to bridge the gap between premium fitness centers and active enthusiasts in <strong>Delhi NCR, Mumbai, and Bengaluru</strong>.</p>
+
+    <p class="section-title">Why partner with RKS Gym?</p>
+    <p>Our platform isn't just a directory — it's a <strong>growth engine</strong> for your facility. By joining our network, you benefit from:</p>
+
+    <div class="benefit">
+      <span class="benefit-icon">📍</span>
+      <div class="benefit-text"><strong>Increased Footfall:</strong> We direct users looking for "Gym and Yoga clubs near me" straight to your doorstep.</div>
+    </div>
+    <div class="benefit">
+      <span class="benefit-icon">💳</span>
+      <div class="benefit-text"><strong>Seamless Management:</strong> Integrated vendor management and credit-based payout logic ensure you get paid accurately and on time.</div>
+    </div>
+    <div class="benefit">
+      <span class="benefit-icon">🤖</span>
+      <div class="benefit-text"><strong>AI-Driven Visibility:</strong> We leverage modern data architecture to ensure your facility stands out to the right demographic.</div>
+    </div>
+
+    <div class="highlight">
+      As we refresh our global database this month, we would love to verify your facility's details — including ${addressLine} — to ensure our users can find you easily.
+    </div>
+
+    <p>Are you open to a brief <strong>5-minute chat</strong> next week to discuss how we can drive more members to your club?</p>
+
+    <div class="cta">
+      <a href="${joinLink}">Register as Partner →</a>
+    </div>
+
+    <p style="font-size:12px; color:#999; text-align:center; margin-top: 8px;">Click the button above to complete your free partner registration in under 2 minutes.</p>
+
+    <p>Best regards,<br>
+    <strong>The FitBharat Team</strong><br>
+    Founder, RKS Global AI Consulting Pvt Ltd<br>
+    <em>Empowering Fitness through AI &amp; Data</em><br>
+    <a href="${APP_URL}" style="color:#E76F51;">${APP_URL}</a>
+    </p>
+  </div>
+  <div class="footer">
+    <strong>FitBharat · RKS Global AI Consulting Pvt Ltd</strong><br>
+    sales@rksglobal.co.in · ${APP_URL}<br><br>
+    You're receiving this because <strong>${info.facilityName}</strong> was identified as a great fit for our partner network.
+    This is a one-time outreach from our business development team.
+  </div>
+</div>
+</body>
+</html>`;
+
+  await send({
+    to:      info.to,
+    subject: `Boost your gym's reach with RKS Gym (FitBharat) 🚀 — ${info.facilityName}`,
+    html,
+  });
+}
+
 export async function sendSalesAlert(reg: RegistrationInfo): Promise<void> {
   const typeName = reg.type === "GYM" ? "Gym" : reg.type === "YOGA" ? "Yoga Studio" : "Club";
 

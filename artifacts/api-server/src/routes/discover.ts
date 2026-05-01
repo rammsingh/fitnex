@@ -1,6 +1,8 @@
 import { Router, type IRouter } from "express";
 import { sql } from "drizzle-orm";
 import { db, osmLocationsTable } from "@workspace/db";
+import { requireAuth } from "../middlewares/session";
+import { sendPromoEmail } from "../lib/email";
 
 const router: IRouter = Router();
 
@@ -70,6 +72,79 @@ router.get("/discover/near", async (req, res): Promise<void> => {
     source: "local_db",
     results,
   });
+});
+
+/**
+ * POST /api/discover/promo-email
+ * Send a single promotional email to a gym owner.
+ * Body: { to, facilityName, facilityAddress?, ownerName?, city? }
+ */
+router.post("/discover/promo-email", requireAuth, async (req, res): Promise<void> => {
+  const { to, facilityName, facilityAddress, ownerName, city } = req.body ?? {};
+
+  if (!to || !facilityName) {
+    res.status(400).json({ error: "to and facilityName are required" });
+    return;
+  }
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(String(to))) {
+    res.status(400).json({ error: "Invalid email address" });
+    return;
+  }
+
+  await sendPromoEmail({ to, facilityName, facilityAddress, ownerName, city });
+  res.json({ ok: true, sent: 1, to });
+});
+
+/**
+ * POST /api/discover/promo-bulk-email
+ * Send promotional emails to multiple gym owners in one request.
+ * Body: { items: Array<{ to, facilityName, facilityAddress?, ownerName?, city? }> }
+ */
+router.post("/discover/promo-bulk-email", requireAuth, async (req, res): Promise<void> => {
+  const items: Array<{ to: string; facilityName: string; facilityAddress?: string; ownerName?: string; city?: string }> =
+    req.body?.items ?? [];
+
+  if (!Array.isArray(items) || items.length === 0) {
+    res.status(400).json({ error: "items array is required and must not be empty" });
+    return;
+  }
+  if (items.length > 50) {
+    res.status(400).json({ error: "Maximum 50 emails per bulk send" });
+    return;
+  }
+
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const results: { to: string; facilityName: string; ok: boolean; error?: string }[] = [];
+
+  for (const item of items) {
+    if (!item.to || !item.facilityName) {
+      results.push({ to: item.to ?? "", facilityName: item.facilityName ?? "", ok: false, error: "Missing to or facilityName" });
+      continue;
+    }
+    if (!emailRegex.test(item.to)) {
+      results.push({ to: item.to, facilityName: item.facilityName, ok: false, error: "Invalid email" });
+      continue;
+    }
+    try {
+      await sendPromoEmail({
+        to:              item.to,
+        facilityName:    item.facilityName,
+        facilityAddress: item.facilityAddress,
+        ownerName:       item.ownerName,
+        city:            item.city,
+      });
+      results.push({ to: item.to, facilityName: item.facilityName, ok: true });
+    } catch {
+      results.push({ to: item.to, facilityName: item.facilityName, ok: false, error: "Send failed" });
+    }
+    // Small delay between sends
+    await new Promise((r) => setTimeout(r, 100));
+  }
+
+  const sent = results.filter((r) => r.ok).length;
+  const failed = results.filter((r) => !r.ok).length;
+  res.json({ sent, failed, results });
 });
 
 /**

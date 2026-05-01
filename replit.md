@@ -106,13 +106,18 @@ pnpm --filter @workspace/scripts exec tsx src/seedFitBharat.ts  # Seed DB
 - `POST /leads` — create lead (ADMIN/MARKETING); `createdBy` = `req.user.id`
 - `POST /leads/:id/invite` — send invite email; returns 400 if no contactEmail
 - `POST /partner-register` — public self-registration; triggers sales alert email
+- `POST /discover/promo-email` — single promo email to a gym owner (requireAuth); body: `{ to, facilityName, facilityAddress?, ownerName?, city? }`
+- `POST /discover/promo-bulk-email` — bulk promo email (max 50); body: `{ items: [...] }`; returns `{ sent, failed, results[] }`
 
 ## OSM Pincode Discovery
 
-Client-side only (no backend). Two-step:
+Hybrid local DB + live Overpass flow:
 1. Nominatim geocodes pincode → lat/lon
-2. Overpass queries gyms/yoga/clubs within 5km radius
-"Add as Lead" pre-fills `AddLeadDialog` from OSM data.
+2. Query local `osm_locations` table (Haversine, 5km); fallback to live Overpass API
+3. Data source badge: ⚡ FitBharat Database (local) or 🌐 Live OpenStreetMap (live)
+4. Each result has "Send Email" button + "Add as Lead" button
+5. "Bulk Email" button above results opens a modal to enter emails for all results at once
+Email template (`sendPromoEmail` in `email.ts`): subject "Boost your gym's reach with RKS Gym (FitBharat) 🚀", HTML branded email from RKS Global AI Consulting.
 
 ## Bug Fixes (v1.1 → post-testing)
 
