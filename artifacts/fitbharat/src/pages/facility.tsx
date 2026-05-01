@@ -72,9 +72,10 @@ export default function FacilityDetail() {
       {/* Hero Section */}
       <div className="relative h-[30vh] md:h-[40vh] w-full bg-muted">
         <img 
-          src={facility.imageUrl} 
+          src={facility.imageUrl || `${import.meta.env.BASE_URL}default-gym.png`}
           alt={facility.name} 
           className="w-full h-full object-cover"
+          onError={(e) => { (e.target as HTMLImageElement).src = `${import.meta.env.BASE_URL}default-gym.png`; }}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
         

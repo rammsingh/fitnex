@@ -105,9 +105,10 @@ export default function BookingsPage() {
                       <div className="flex flex-col sm:flex-row">
                         <div className="w-full sm:w-[140px] h-32 sm:h-auto shrink-0 relative">
                           <img 
-                            src={booking.facility.imageUrl} 
+                            src={booking.facility.imageUrl || `${import.meta.env.BASE_URL}default-gym.png`}
                             alt={booking.facility.name} 
                             className={`w-full h-full object-cover ${booking.status === 'CANCELLED' ? 'grayscale opacity-60' : ''}`}
+                            onError={(e) => { (e.target as HTMLImageElement).src = `${import.meta.env.BASE_URL}default-gym.png`; }}
                           />
                         </div>
                         <CardContent className="p-4 sm:p-5 flex-1 flex flex-col justify-between">

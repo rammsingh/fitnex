@@ -207,7 +207,12 @@ export default function Home() {
                   <Link key={facility.id} href={`/facility/${facility.id}`}>
                     <Card className="min-w-[260px] cursor-pointer hover:border-primary/50 transition-colors snap-start">
                       <div className="h-32 bg-muted relative rounded-t-xl overflow-hidden">
-                        <img src={facility.imageUrl} alt={facility.name} className="w-full h-full object-cover" />
+                        <img
+                          src={facility.imageUrl || `${import.meta.env.BASE_URL}default-gym.png`}
+                          alt={facility.name}
+                          className="w-full h-full object-cover"
+                          onError={(e) => { (e.target as HTMLImageElement).src = `${import.meta.env.BASE_URL}default-gym.png`; }}
+                        />
                         <Badge className="absolute top-2 left-2 bg-black/50 backdrop-blur-md hover:bg-black/50 border-none text-white">
                           {facility.type}
                         </Badge>
@@ -264,7 +269,12 @@ export default function Home() {
                     >
                       <div className="flex h-[120px]">
                         <div className="w-[120px] shrink-0 relative">
-                          <img src={facility.imageUrl} alt={facility.name} className="w-full h-full object-cover" />
+                          <img
+                            src={facility.imageUrl || `${import.meta.env.BASE_URL}default-gym.png`}
+                            alt={facility.name}
+                            className="w-full h-full object-cover"
+                            onError={(e) => { (e.target as HTMLImageElement).src = `${import.meta.env.BASE_URL}default-gym.png`; }}
+                          />
                           <Badge className="absolute top-2 left-2 bg-black/50 backdrop-blur-md border-none text-white scale-75 origin-top-left">
                             {facility.type}
                           </Badge>

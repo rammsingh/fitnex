@@ -150,9 +150,10 @@ export default function BookingDetail() {
           <Card className="overflow-hidden border-none shadow-md">
             <div className="h-48 w-full relative">
               <img 
-                src={booking.facility.imageUrl} 
+                src={booking.facility.imageUrl || `${import.meta.env.BASE_URL}default-gym.png`}
                 alt={booking.facility.name} 
                 className={`w-full h-full object-cover ${booking.status === 'CANCELLED' ? 'grayscale opacity-70' : ''}`}
+                onError={(e) => { (e.target as HTMLImageElement).src = `${import.meta.env.BASE_URL}default-gym.png`; }}
               />
               <div className="absolute top-4 right-4 bg-background/90 backdrop-blur-sm text-foreground font-bold px-3 py-1.5 rounded-lg shadow-sm">
                 {booking.creditsCharged} Credits

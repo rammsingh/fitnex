@@ -703,7 +703,12 @@ function FacilitiesContent({
                 >
                   <div className="flex items-stretch">
                     <div className="w-32 h-32 shrink-0">
-                      <img src={f.imageUrl} alt={f.name} className="w-full h-full object-cover" />
+                      <img
+                        src={f.imageUrl || `${import.meta.env.BASE_URL}default-gym.png`}
+                        alt={f.name}
+                        className="w-full h-full object-cover"
+                        onError={(e) => { (e.target as HTMLImageElement).src = `${import.meta.env.BASE_URL}default-gym.png`; }}
+                      />
                     </div>
                     <div className="flex-1 p-4 flex items-center justify-between gap-4">
                       <div className="min-w-0">

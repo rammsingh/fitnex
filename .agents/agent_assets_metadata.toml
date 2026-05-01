@@ -1,5 +1,10 @@
 uploads = []
-generated = []
+
+[[generated]]
+id = "Z-FTGTw3sXiSw4NEe3cGL"
+uri = "file://artifacts/fitbharat/public/default-gym.png"
+type = "image"
+title = "default gym interior"
 
 [[outputs]]
 id = "xnAWgVl4lAm-qrn3nuvHQ"
@@ -12,3 +17,9 @@ id = "Tq5zdjQPWT3pCrZg5ilXz"
 uri = "file://docs/PROJECT_DESIGN.md"
 type = "text"
 title = "Project Design Document — v1.1"
+
+[[outputs]]
+id = "0c3ecMjoycHJ5pklNNoIy"
+uri = "file://artifacts/fitbharat/public/default-gym.png"
+type = "image"
+title = "Default Gym Image (fallback)"
