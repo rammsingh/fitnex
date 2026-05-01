@@ -155,9 +155,20 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             </span>
           )}
         </div>
-        <div className="hidden md:flex items-center gap-1.5 font-normal normal-case tracking-normal text-[11px] opacity-80">
-          <Info className="w-3 h-3 shrink-0" />
-          <span>{mod.hint}</span>
+        <div className="flex items-center gap-3">
+          {/* Name + Phone in banner — Admin / Partner / Marketing panels only */}
+          {(mod.id === "admin" || mod.id === "partner" || mod.id === "marketing") && userName && (
+            <div className="flex items-center gap-1.5 font-semibold normal-case tracking-normal text-[11px] bg-black/15 px-2.5 py-0.5 rounded-full">
+              <UserIcon className="w-3 h-3 shrink-0" />
+              <span className="truncate max-w-[100px]">{userName}</span>
+              <span className="opacity-50">|</span>
+              <span className="font-mono">{userPhone}</span>
+            </div>
+          )}
+          <div className="hidden md:flex items-center gap-1.5 font-normal normal-case tracking-normal text-[11px] opacity-80">
+            <Info className="w-3 h-3 shrink-0" />
+            <span>{mod.hint}</span>
+          </div>
         </div>
       </div>
 
@@ -194,8 +205,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
           {/* Right side */}
           <div className="flex items-center gap-2">
-            {/* Welcome identity chip */}
-            {userName && (
+            {/* Welcome identity chip — User module only (other panels show it in top banner) */}
+            {userName && mod.id === "user" && (
               <div className="hidden lg:flex items-center gap-1.5 bg-black/5 px-2.5 py-1 rounded-full text-xs font-medium text-muted-foreground max-w-[180px]">
                 <UserIcon className="w-3 h-3 shrink-0" />
                 <span className="truncate">{userName}</span>
@@ -279,8 +290,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        {/* Welcome strip (mobile) */}
-        {userName && (
+        {/* Welcome strip (mobile) — User module only; Admin/Partner/Marketing show in top banner */}
+        {userName && mod.id === "user" && (
           <div className="lg:hidden px-4 pb-2 text-[11px] text-muted-foreground flex items-center gap-1">
             <UserIcon className="w-3 h-3 shrink-0" />
             <span className="font-medium truncate">{userName}</span>
