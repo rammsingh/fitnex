@@ -21,11 +21,16 @@ import {
   Minus,
   Check,
   X,
+  Smartphone,
+  UserCheck,
+  Loader2,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { useGetMe } from "@workspace/api-client-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useGetMe, useAdminGetReferrals, useAdminResetDevice } from "@workspace/api-client-react";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -286,6 +291,17 @@ function UserRegistryTab({ isSuperAdmin }: { isSuperAdmin: boolean }) {
   const [balanceNote, setBalanceNote] = useState("");
   const [balanceError, setBalanceError] = useState("");
 
+  const [resettingDeviceId, setResettingDeviceId] = useState<string | null>(null);
+
+  const resetDevice = useAdminResetDevice({
+    mutation: {
+      onSuccess: () => {
+        setResettingDeviceId(null);
+        qc.invalidateQueries({ queryKey: ["admin-users"] });
+      },
+    },
+  });
+
   const changeRole = useMutation({
     mutationFn: async ({ id, role }: { id: string; role: string }) => {
       const r = await fetch(`${BASE()}api/admin-panel/users/${id}/role`, {
@@ -452,6 +468,22 @@ function UserRegistryTab({ isSuperAdmin }: { isSuperAdmin: boolean }) {
                             >
                               <Wallet className="w-3 h-3" />
                               Balance
+                            </button>
+                            {/* Device reset */}
+                            <button
+                              className="text-xs font-medium flex items-center gap-1 border border-gray-300 rounded px-1.5 py-0.5 text-gray-600 hover:text-orange-700 hover:border-orange-400 transition-colors disabled:opacity-50"
+                              disabled={resetDevice.isPending && resettingDeviceId === u.id}
+                              onClick={() => {
+                                if (!confirm(`Clear device lock for ${u.fullName}?`)) return;
+                                setResettingDeviceId(u.id);
+                                resetDevice.mutate({ id: u.id });
+                              }}
+                            >
+                              {resetDevice.isPending && resettingDeviceId === u.id
+                                ? <Loader2 className="w-3 h-3 animate-spin" />
+                                : <Smartphone className="w-3 h-3" />
+                              }
+                              Device
                             </button>
                           </div>
                         )}
@@ -1115,6 +1147,102 @@ function OverviewTab({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
   );
 }
 
+// ─── Referrals Tab ───────────────────────────────────────────────────────────
+
+function ReferralsTab() {
+  const { data, isLoading, isError } = useAdminGetReferrals();
+
+  if (isLoading) return <div className="text-center py-12 text-muted-foreground">Loading referrals…</div>;
+  if (isError)
+    return (
+      <div className="flex items-center gap-3 p-4 bg-destructive/10 text-destructive rounded-lg">
+        <AlertCircle className="w-5 h-5" />
+        <span>Failed to load referral data</span>
+      </div>
+    );
+
+  const statusColor: Record<string, string> = {
+    AWARDED: "bg-green-100 text-green-700",
+    PENDING: "bg-yellow-100 text-yellow-700",
+    FAILED:  "bg-red-100 text-red-700",
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Summary row */}
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+        <Card className="bg-gray-50 border-gray-200">
+          <CardContent className="pt-4">
+            <p className="text-xs text-muted-foreground uppercase tracking-wide">Total Referrals</p>
+            <p className="text-3xl font-bold mt-1">{data?.length ?? 0}</p>
+          </CardContent>
+        </Card>
+        <Card className="bg-gray-50 border-gray-200">
+          <CardContent className="pt-4">
+            <p className="text-xs text-muted-foreground uppercase tracking-wide">Awarded</p>
+            <p className="text-3xl font-bold mt-1 text-green-700">
+              {data?.filter((r) => r.rewardStatus === "AWARDED").length ?? 0}
+            </p>
+          </CardContent>
+        </Card>
+        <Card className="bg-gray-50 border-gray-200">
+          <CardContent className="pt-4">
+            <p className="text-xs text-muted-foreground uppercase tracking-wide">Credits Distributed</p>
+            <p className="text-3xl font-bold mt-1">
+              {(data?.filter((r) => r.rewardStatus === "AWARDED").length ?? 0) * 20}
+              <span className="text-sm font-normal text-muted-foreground ml-1">Cr</span>
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Referral table */}
+      {!data || data.length === 0 ? (
+        <div className="text-center py-16 bg-gray-50 rounded-lg">
+          <UserCheck className="w-10 h-10 text-gray-400 mx-auto mb-3" />
+          <p className="font-medium text-gray-700">No referrals yet</p>
+          <p className="text-sm text-muted-foreground mt-1">Referral activity will appear here once users start sharing their codes.</p>
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded-lg border border-gray-300">
+          <table className="w-full text-sm">
+            <thead className="bg-gray-100 text-gray-700 text-xs uppercase tracking-wide">
+              <tr>
+                <th className="px-4 py-2 text-left">Referrer</th>
+                <th className="px-4 py-2 text-left">New User</th>
+                <th className="px-4 py-2 text-left">Status</th>
+                <th className="px-4 py-2 text-left">Date</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-200">
+              {data.map((r) => (
+                <tr key={r.id} className="bg-white hover:bg-gray-50">
+                  <td className="px-4 py-2.5">
+                    <div className="font-medium">{r.referrerName}</div>
+                    <div className="text-xs font-mono text-muted-foreground">{r.referrerPhone}</div>
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <div className="font-medium">{r.newUserName}</div>
+                    <div className="text-xs font-mono text-muted-foreground">{r.newUserPhone}</div>
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${statusColor[r.rewardStatus] ?? "bg-gray-100 text-gray-700"}`}>
+                      {r.rewardStatus}
+                    </span>
+                  </td>
+                  <td className="px-4 py-2.5 text-xs text-muted-foreground">
+                    {new Date(r.createdAt).toLocaleDateString("en-IN", { year: "numeric", month: "short", day: "numeric" })}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 const TABS = [
@@ -1123,6 +1251,7 @@ const TABS = [
   { id: "facilities",  label: "Partner Registry",   icon: Dumbbell    },
   { id: "analytics",   label: "Partner Analytics",  icon: Calendar    },
   { id: "finance",     label: "Financial Report",   icon: IndianRupee },
+  { id: "referrals",   label: "Referrals",          icon: UserCheck   },
 ] as const;
 
 type TabId = typeof TABS[number]["id"];
@@ -1180,6 +1309,7 @@ export default function AdminPanelPage() {
         {activeTab === "facilities" && <FacilityRegistryTab />}
         {activeTab === "analytics"  && <BookingAnalyticsTab />}
         {activeTab === "finance"    && <FinancialReportTab onNavigate={setActiveTab} />}
+        {activeTab === "referrals"  && <ReferralsTab />}
       </div>
     </div>
   );

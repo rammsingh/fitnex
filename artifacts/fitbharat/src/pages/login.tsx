@@ -1,29 +1,67 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
-import { useRequestOtp, useVerifyOtp } from "@workspace/api-client-react";
+import { useRequestOtp, useVerifyOtp, useGetReferralByCode } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import { Loader2, ArrowRight } from "lucide-react";
+import { Loader2, ArrowRight, Gift } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
+const DEVICE_KEY = "fb_device_id";
+const REF_KEY = "fb_referral_code";
+
+function getOrCreateDeviceId(): string {
+  let id = localStorage.getItem(DEVICE_KEY);
+  if (!id) {
+    id = `web-${crypto.randomUUID()}`;
+    localStorage.setItem(DEVICE_KEY, id);
+  }
+  return id;
+}
+
 export default function Login() {
-  const [location, setLocation] = useLocation();
+  const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [step, setStep] = useState<"PHONE" | "OTP">("PHONE");
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
   const [fullName, setFullName] = useState("");
   const [devOtp, setDevOtp] = useState<string | null>(null);
+  const [referralCode, setReferralCode] = useState<string>("");
+  const [referrerName, setReferrerName] = useState<string | null>(null);
 
   const requestOtp = useRequestOtp();
   const verifyOtp = useVerifyOtp();
 
+  // Pre-fetch referral code from URL on mount
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const refCode = params.get("ref") || localStorage.getItem(REF_KEY) || "";
+    if (refCode) {
+      setReferralCode(refCode.toUpperCase());
+      localStorage.setItem(REF_KEY, refCode.toUpperCase());
+    }
+  }, []);
+
+  // Fetch referrer name when we have a code
+  const referralQuery = useGetReferralByCode(
+    referralCode,
+    { query: { enabled: referralCode.length >= 6, queryKey: ["referral", referralCode] } },
+  );
+
+  useEffect(() => {
+    if (referralQuery.data?.referrerName) {
+      setReferrerName(referralQuery.data.referrerName);
+    } else if (referralQuery.isError) {
+      setReferrerName(null);
+    }
+  }, [referralQuery.data, referralQuery.isError]);
+
   const handleRequestOtp = (e: React.FormEvent) => {
     e.preventDefault();
     if (phone.length < 10) return;
-    
+
     requestOtp.mutate({ data: { phone } }, {
       onSuccess: (data) => {
         setDevOtp(data.devOtp);
@@ -33,9 +71,9 @@ export default function Login() {
         toast({
           title: "Failed to request OTP",
           description: error.message || "Please try again",
-          variant: "destructive"
+          variant: "destructive",
         });
-      }
+      },
     });
   };
 
@@ -43,18 +81,32 @@ export default function Login() {
     e.preventDefault();
     if (otp.length < 6) return;
 
-    verifyOtp.mutate({ data: { phone, otp, fullName: fullName || undefined } }, {
-      onSuccess: () => {
-        setLocation("/");
+    const deviceId = getOrCreateDeviceId();
+
+    verifyOtp.mutate(
+      {
+        data: {
+          phone,
+          otp,
+          fullName: fullName || undefined,
+          deviceId,
+          referralCode: referralCode || undefined,
+        },
       },
-      onError: (error: any) => {
-        toast({
-          title: "Verification failed",
-          description: error.message || "Invalid OTP",
-          variant: "destructive"
-        });
-      }
-    });
+      {
+        onSuccess: () => {
+          localStorage.removeItem(REF_KEY);
+          setLocation("/");
+        },
+        onError: (error: any) => {
+          toast({
+            title: "Verification failed",
+            description: error.message || "Invalid OTP",
+            variant: "destructive",
+          });
+        },
+      },
+    );
   };
 
   return (
@@ -64,11 +116,11 @@ export default function Login() {
         <div className="relative z-10 max-w-lg text-primary-foreground">
           <h1 className="text-6xl font-bold tracking-tighter mb-6">FitBharat</h1>
           <p className="text-2xl font-medium opacity-90 leading-tight">
-            One pass.<br />Every gym & yoga studio in your city.
+            One pass.<br />Every gym &amp; yoga studio in your city.
           </p>
         </div>
       </div>
-      
+
       <div className="flex-1 flex items-center justify-center p-4 sm:p-8">
         <div className="w-full max-w-md space-y-8">
           <div className="lg:hidden flex items-center gap-2 mb-12">
@@ -78,16 +130,26 @@ export default function Login() {
             <span className="font-bold text-2xl tracking-tight">FitBharat</span>
           </div>
 
+          {/* Referral banner */}
+          {referralCode && referrerName && (
+            <div className="flex items-center gap-3 bg-green-50 border border-green-200 rounded-lg p-3 text-sm text-green-800">
+              <Gift className="w-5 h-5 flex-shrink-0 text-green-600" />
+              <span>
+                <strong>{referrerName}</strong> invited you! Sign up and both of you get{" "}
+                <strong>10 Bharat Credits (₹100)</strong>.
+              </span>
+            </div>
+          )}
+
           <Card className="border-none shadow-xl bg-card/50 backdrop-blur-xl">
             <CardHeader className="space-y-3 pb-8">
               <CardTitle className="text-3xl font-bold">
                 {step === "PHONE" ? "Get Started" : "Verify OTP"}
               </CardTitle>
               <CardDescription className="text-base">
-                {step === "PHONE" 
-                  ? "Enter your phone number to sign in or create an account." 
-                  : `We sent a code to ${phone}`
-                }
+                {step === "PHONE"
+                  ? "Enter your phone number to sign in or create an account."
+                  : `We sent a code to ${phone}`}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -95,18 +157,43 @@ export default function Login() {
                 <form onSubmit={handleRequestOtp} className="space-y-6">
                   <div className="space-y-2">
                     <Label htmlFor="phone">Phone Number</Label>
-                    <Input 
-                      id="phone" 
-                      type="tel" 
-                      placeholder="e.g. 9876543210" 
+                    <Input
+                      id="phone"
+                      type="tel"
+                      placeholder="e.g. 9876543210"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       className="text-lg h-12"
                       required
                     />
                   </div>
-                  <Button 
-                    type="submit" 
+                  <div className="space-y-2">
+                    <Label htmlFor="refCode">Referral Code (optional)</Label>
+                    <Input
+                      id="refCode"
+                      type="text"
+                      placeholder="e.g. ABCD1234"
+                      value={referralCode}
+                      onChange={(e) => {
+                        const val = e.target.value.toUpperCase();
+                        setReferralCode(val);
+                        setReferrerName(null);
+                        if (val) localStorage.setItem(REF_KEY, val);
+                      }}
+                      className="text-lg h-12 tracking-widest font-mono"
+                      maxLength={8}
+                    />
+                    {referralCode.length >= 6 && referralQuery.isSuccess && referrerName && (
+                      <p className="text-xs text-green-600 font-medium">
+                        Valid code from {referrerName}. You'll each get 10 credits!
+                      </p>
+                    )}
+                    {referralCode.length >= 6 && referralQuery.isError && (
+                      <p className="text-xs text-red-500">Code not found — double check it.</p>
+                    )}
+                  </div>
+                  <Button
+                    type="submit"
                     className="w-full h-12 text-lg font-semibold"
                     disabled={requestOtp.isPending || phone.length < 10}
                   >
@@ -118,11 +205,11 @@ export default function Login() {
                 <form onSubmit={handleVerifyOtp} className="space-y-6">
                   <div className="space-y-2">
                     <Label htmlFor="otp">6-Digit Code</Label>
-                    <Input 
-                      id="otp" 
-                      type="text" 
+                    <Input
+                      id="otp"
+                      type="text"
                       maxLength={6}
-                      placeholder="123456" 
+                      placeholder="123456"
                       value={otp}
                       onChange={(e) => setOtp(e.target.value)}
                       className="text-lg h-12 tracking-widest"
@@ -134,31 +221,31 @@ export default function Login() {
                       </p>
                     )}
                   </div>
-                  
+
                   <div className="space-y-2">
                     <Label htmlFor="fullName">Full Name (if new user)</Label>
-                    <Input 
-                      id="fullName" 
-                      type="text" 
-                      placeholder="Jane Doe" 
+                    <Input
+                      id="fullName"
+                      type="text"
+                      placeholder="Jane Doe"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       className="text-lg h-12"
                     />
                   </div>
 
-                  <Button 
-                    type="submit" 
+                  <Button
+                    type="submit"
                     className="w-full h-12 text-lg font-semibold"
                     disabled={verifyOtp.isPending || otp.length < 6}
                   >
                     {verifyOtp.isPending ? <Loader2 className="w-5 h-5 animate-spin" /> : "Verify & Login"}
                   </Button>
-                  
+
                   <div className="text-center">
-                    <Button 
-                      variant="link" 
-                      type="button" 
+                    <Button
+                      variant="link"
+                      type="button"
                       onClick={() => setStep("PHONE")}
                       className="text-muted-foreground"
                     >

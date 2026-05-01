@@ -34,6 +34,10 @@ export interface OtpVerifyBody {
   otp: string;
   /** Optional, used on first signup */
   fullName?: string;
+  /** Unique browser/device fingerprint for device locking */
+  deviceId?: string;
+  /** Referral code from a friend's invite link */
+  referralCode?: string;
 }
 
 export type UserRole = (typeof UserRole)[keyof typeof UserRole];
@@ -465,6 +469,33 @@ export interface PartnerRegisterInput {
   city: string;
   pincode: string;
   refLeadId?: string;
+}
+
+export interface ReferralCodeInfo {
+  referralCode: string;
+  referrerName: string;
+}
+
+export type MyReferralStatsReferralsItem = {
+  newUserName: string;
+  createdAt: string;
+};
+
+export interface MyReferralStats {
+  referralCode: string;
+  totalReferrals: number;
+  creditsEarned: number;
+  referrals: MyReferralStatsReferralsItem[];
+}
+
+export interface AdminReferralEntry {
+  id: string;
+  referrerName: string;
+  referrerPhone: string;
+  newUserName: string;
+  newUserPhone: string;
+  rewardStatus: string;
+  createdAt: string;
 }
 
 export type SearchFacilitiesParams = {

@@ -11,4 +11,8 @@ export interface OtpVerifyBody {
   otp: string;
   /** Optional, used on first signup */
   fullName?: string;
+  /** Unique browser/device fingerprint for device locking */
+  deviceId?: string;
+  /** Referral code from a friend's invite link */
+  referralCode?: string;
 }

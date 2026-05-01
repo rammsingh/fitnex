@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { eq, desc } from "drizzle-orm";
-import { db, walletsTable, creditLedgerTable } from "@workspace/db";
+import { eq, desc, sql } from "drizzle-orm";
+import { db, walletsTable, creditLedgerTable, usersTable, referralsTable } from "@workspace/db";
 import {
   TopupWalletBody,
   GetWalletResponse,
@@ -93,6 +93,53 @@ router.get("/wallet/ledger", requireAuth, async (req, res): Promise<void> => {
       })),
     ),
   );
+});
+
+// ── My Referral Stats ────────────────────────────────────────────────────────
+router.get("/wallet/referrals", requireAuth, async (req, res): Promise<void> => {
+  const userId = req.user!.id;
+
+  // Get the current user's referral code
+  const [me] = await db
+    .select({ referralCode: usersTable.referralCode })
+    .from(usersTable)
+    .where(eq(usersTable.id, userId));
+
+  const referralCode = me?.referralCode ?? "";
+
+  // Get all referrals made by this user
+  const newUserAlias = db
+    .select({ id: usersTable.id, fullName: usersTable.fullName })
+    .from(usersTable)
+    .as("new_users");
+
+  const rows = await db
+    .select({
+      newUserName: newUserAlias.fullName,
+      createdAt: referralsTable.createdAt,
+    })
+    .from(referralsTable)
+    .innerJoin(newUserAlias, eq(referralsTable.newUserId, newUserAlias.id))
+    .where(eq(referralsTable.referrerId, userId))
+    .orderBy(desc(referralsTable.createdAt));
+
+  // Count credits earned via referral bonuses
+  const [creditResult] = await db
+    .select({ total: sql<number>`coalesce(sum(amount),0)` })
+    .from(creditLedgerTable)
+    .where(
+      sql`${creditLedgerTable.userId} = ${userId} AND ${creditLedgerTable.type} = 'REFERRAL_BONUS'`,
+    );
+
+  res.json({
+    referralCode,
+    totalReferrals: rows.length,
+    creditsEarned: Number(creditResult?.total ?? 0),
+    referrals: rows.map((r) => ({
+      newUserName: r.newUserName,
+      createdAt: r.createdAt?.toISOString() ?? "",
+    })),
+  });
 });
 
 export default router;

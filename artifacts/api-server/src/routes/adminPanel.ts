@@ -1,7 +1,8 @@
 import { Router, type IRouter } from "express";
-import { eq, sum, count } from "drizzle-orm";
-import { db, creditLedgerTable, bookingsTable, facilitiesTable, usersTable } from "@workspace/db";
-import { requireAuth } from "../middlewares/session";
+import { eq, sum, count, desc } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import { db, creditLedgerTable, bookingsTable, facilitiesTable, usersTable, referralsTable } from "@workspace/db";
+import { requireAuth, requireSuperAdmin } from "../middlewares/session";
 
 const router: IRouter = Router();
 
@@ -35,6 +36,55 @@ router.get("/admin-panel/platform-stats", requireAuth, async (_req, res): Promis
     conversionRate: creditsSold > 0 ? Math.round((creditsRealized / creditsSold) * 100) / 100 : 0,
     grossGmvInr: creditsSold * 10, // ₹10 = 1 Credit
   });
+});
+
+// ── Admin Referrals List ─────────────────────────────────────────────────────
+router.get("/admin-panel/referrals", requireSuperAdmin, async (_req, res): Promise<void> => {
+  const referrerUsers = alias(usersTable, "referrer_users");
+  const newUsers      = alias(usersTable, "new_users");
+
+  const rows = await db
+    .select({
+      id:          referralsTable.id,
+      referrerName: referrerUsers.fullName,
+      referrerPhone: referrerUsers.phone,
+      newUserName:  newUsers.fullName,
+      newUserPhone:  newUsers.phone,
+      rewardStatus: referralsTable.rewardStatus,
+      createdAt:    referralsTable.createdAt,
+    })
+    .from(referralsTable)
+    .innerJoin(referrerUsers, eq(referralsTable.referrerId, referrerUsers.id))
+    .innerJoin(newUsers,      eq(referralsTable.newUserId,  newUsers.id))
+    .orderBy(desc(referralsTable.createdAt));
+
+  res.json(
+    rows.map((r) => ({
+      id: r.id,
+      referrerName: r.referrerName,
+      referrerPhone: r.referrerPhone,
+      newUserName: r.newUserName,
+      newUserPhone: r.newUserPhone,
+      rewardStatus: r.rewardStatus,
+      createdAt: r.createdAt?.toISOString() ?? "",
+    })),
+  );
+});
+
+// ── Admin: Reset Device Lock ─────────────────────────────────────────────────
+router.post("/admin-panel/users/:id/reset-device", requireSuperAdmin, async (req, res): Promise<void> => {
+  const id = String(req.params.id);
+  const [user] = await db
+    .update(usersTable)
+    .set({ deviceId: null })
+    .where(eq(usersTable.id, id))
+    .returning({ id: usersTable.id, phone: usersTable.phone });
+
+  if (!user) {
+    res.status(404).json({ error: "User not found" });
+    return;
+  }
+  res.json({ ok: true });
 });
 
 export default router;

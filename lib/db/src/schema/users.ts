@@ -7,6 +7,11 @@ export const usersTable = pgTable("users", {
   role: text("role").notNull().default("USER"), // USER | PARTNER | ADMIN | MARKETING
   isSuperAdmin: boolean("is_super_admin").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  // Device locking
+  deviceId: text("device_id"),
+  // Referral
+  referralCode: text("referral_code").unique(),
+  referredById: uuid("referred_by_id"),
 });
 
 export type User = typeof usersTable.$inferSelect;

@@ -18,6 +18,7 @@ import type {
 
 import type {
   AdminFacility,
+  AdminReferralEntry,
   AuthSession,
   Booking,
   BookingSummary,
@@ -37,6 +38,7 @@ import type {
   ListBookingsParams,
   ListNotificationsParams,
   Me,
+  MyReferralStats,
   OtpRequestBody,
   OtpRequestResponse,
   OtpVerifyBody,
@@ -45,6 +47,7 @@ import type {
   PartnerRegister200,
   PartnerRegisterInput,
   Payout,
+  ReferralCodeInfo,
   RequestPayoutInput,
   ReserveBookingInput,
   SearchFacilitiesParams,
@@ -672,6 +675,327 @@ export function useGetLedger<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Look up a referral code and get the referrer's name
+ */
+export const getGetReferralByCodeUrl = (code: string) => {
+  return `/api/referral/${code}`;
+};
+
+export const getReferralByCode = async (
+  code: string,
+  options?: RequestInit,
+): Promise<ReferralCodeInfo> => {
+  return customFetch<ReferralCodeInfo>(getGetReferralByCodeUrl(code), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetReferralByCodeQueryKey = (code: string) => {
+  return [`/api/referral/${code}`] as const;
+};
+
+export const getGetReferralByCodeQueryOptions = <
+  TData = Awaited<ReturnType<typeof getReferralByCode>>,
+  TError = ErrorType<void>,
+>(
+  code: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getReferralByCode>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetReferralByCodeQueryKey(code);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getReferralByCode>>
+  > = ({ signal }) => getReferralByCode(code, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!code,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getReferralByCode>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetReferralByCodeQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getReferralByCode>>
+>;
+export type GetReferralByCodeQueryError = ErrorType<void>;
+
+/**
+ * @summary Look up a referral code and get the referrer's name
+ */
+
+export function useGetReferralByCode<
+  TData = Awaited<ReturnType<typeof getReferralByCode>>,
+  TError = ErrorType<void>,
+>(
+  code: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getReferralByCode>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetReferralByCodeQueryOptions(code, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get referral stats for the current user
+ */
+export const getGetMyReferralsUrl = () => {
+  return `/api/wallet/referrals`;
+};
+
+export const getMyReferrals = async (
+  options?: RequestInit,
+): Promise<MyReferralStats> => {
+  return customFetch<MyReferralStats>(getGetMyReferralsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetMyReferralsQueryKey = () => {
+  return [`/api/wallet/referrals`] as const;
+};
+
+export const getGetMyReferralsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMyReferrals>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getMyReferrals>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetMyReferralsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyReferrals>>> = ({
+    signal,
+  }) => getMyReferrals({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMyReferrals>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetMyReferralsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getMyReferrals>>
+>;
+export type GetMyReferralsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get referral stats for the current user
+ */
+
+export function useGetMyReferrals<
+  TData = Awaited<ReturnType<typeof getMyReferrals>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getMyReferrals>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetMyReferralsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Admin — list all referrals with chain info
+ */
+export const getAdminGetReferralsUrl = () => {
+  return `/api/admin-panel/referrals`;
+};
+
+export const adminGetReferrals = async (
+  options?: RequestInit,
+): Promise<AdminReferralEntry[]> => {
+  return customFetch<AdminReferralEntry[]>(getAdminGetReferralsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getAdminGetReferralsQueryKey = () => {
+  return [`/api/admin-panel/referrals`] as const;
+};
+
+export const getAdminGetReferralsQueryOptions = <
+  TData = Awaited<ReturnType<typeof adminGetReferrals>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof adminGetReferrals>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getAdminGetReferralsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof adminGetReferrals>>
+  > = ({ signal }) => adminGetReferrals({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof adminGetReferrals>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type AdminGetReferralsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof adminGetReferrals>>
+>;
+export type AdminGetReferralsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Admin — list all referrals with chain info
+ */
+
+export function useAdminGetReferrals<
+  TData = Awaited<ReturnType<typeof adminGetReferrals>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof adminGetReferrals>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getAdminGetReferralsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Admin — clear device lock for a user
+ */
+export const getAdminResetDeviceUrl = (id: string) => {
+  return `/api/admin-panel/users/${id}/reset-device`;
+};
+
+export const adminResetDevice = async (
+  id: string,
+  options?: RequestInit,
+): Promise<SuccessResponse> => {
+  return customFetch<SuccessResponse>(getAdminResetDeviceUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getAdminResetDeviceMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminResetDevice>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof adminResetDevice>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["adminResetDevice"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof adminResetDevice>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return adminResetDevice(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AdminResetDeviceMutationResult = NonNullable<
+  Awaited<ReturnType<typeof adminResetDevice>>
+>;
+
+export type AdminResetDeviceMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Admin — clear device lock for a user
+ */
+export const useAdminResetDevice = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminResetDevice>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof adminResetDevice>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getAdminResetDeviceMutationOptions(options));
+};
 
 /**
  * @summary Search facilities near a coordinate (Haversine-based, 5km default)

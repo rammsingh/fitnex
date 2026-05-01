@@ -18,15 +18,16 @@ Full-stack fitness aggregator MVP. Users buy "Bharat Credits" (1 INR = 1 credit)
 
 | Table | Purpose |
 |---|---|
-| users | Phone-based accounts (role: USER/VENDOR/ADMIN/MARKETING, isSuperAdmin flag) |
+| users | Phone-based accounts; role: USER/PARTNER/ADMIN/MARKETING; isSuperAdmin flag; device_id (device lock); referral_code (8-char unique); referred_by_id |
 | wallets | balance + bonusBalance per user |
-| credit_ledger | TOPUP / BOOKING / REFUND / BONUS entries |
+| credit_ledger | TOPUP / BOOKING / REFUND / BONUS / REFERRAL_BONUS entries |
 | facilities | Gyms & yoga studios with ownerId for partner |
 | slots | Bookable time windows per facility |
 | bookings | Atomic reservations with credit deduction |
 | sessions | Cookie session store |
 | payouts | Partner payout requests + settlement |
 | notifications | In-app partner inbox events |
+| referrals | referrer_id, new_user_id, reward_status (AWARDED/PENDING/FAILED) |
 
 ## API Routes (all under /api)
 

@@ -33,6 +33,14 @@ export const VerifyOtpBody = zod.object({
   phone: zod.string(),
   otp: zod.string(),
   fullName: zod.string().optional().describe("Optional, used on first signup"),
+  deviceId: zod
+    .string()
+    .optional()
+    .describe("Unique browser\/device fingerprint for device locking"),
+  referralCode: zod
+    .string()
+    .optional()
+    .describe("Referral code from a friend's invite link"),
 });
 
 export const VerifyOtpResponse = zod.object({
@@ -108,6 +116,60 @@ export const GetLedgerResponseItem = zod.object({
   createdAt: zod.coerce.date(),
 });
 export const GetLedgerResponse = zod.array(GetLedgerResponseItem);
+
+/**
+ * @summary Look up a referral code and get the referrer's name
+ */
+export const GetReferralByCodeParams = zod.object({
+  code: zod.coerce.string(),
+});
+
+export const GetReferralByCodeResponse = zod.object({
+  referralCode: zod.string(),
+  referrerName: zod.string(),
+});
+
+/**
+ * @summary Get referral stats for the current user
+ */
+export const GetMyReferralsResponse = zod.object({
+  referralCode: zod.string(),
+  totalReferrals: zod.number(),
+  creditsEarned: zod.number(),
+  referrals: zod.array(
+    zod.object({
+      newUserName: zod.string(),
+      createdAt: zod.string(),
+    }),
+  ),
+});
+
+/**
+ * @summary Admin — list all referrals with chain info
+ */
+export const AdminGetReferralsResponseItem = zod.object({
+  id: zod.string(),
+  referrerName: zod.string(),
+  referrerPhone: zod.string(),
+  newUserName: zod.string(),
+  newUserPhone: zod.string(),
+  rewardStatus: zod.string(),
+  createdAt: zod.string(),
+});
+export const AdminGetReferralsResponse = zod.array(
+  AdminGetReferralsResponseItem,
+);
+
+/**
+ * @summary Admin — clear device lock for a user
+ */
+export const AdminResetDeviceParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const AdminResetDeviceResponse = zod.object({
+  ok: zod.boolean(),
+});
 
 /**
  * @summary Search facilities near a coordinate (Haversine-based, 5km default)

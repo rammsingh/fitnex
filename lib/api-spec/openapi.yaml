@@ -18,6 +18,8 @@ tags:
     description: Gyms and yoga studios
   - name: bookings
     description: Slot bookings and check-in
+  - name: admin
+    description: Admin and Control Tower operations
 paths:
   /healthz:
     get:
@@ -154,6 +156,74 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/LedgerEntry"
+
+  /referral/{code}:
+    get:
+      operationId: getReferralByCode
+      tags: [auth]
+      summary: Look up a referral code and get the referrer's name
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Referral code is valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferralCodeInfo"
+        "404":
+          description: Code not found
+
+  /wallet/referrals:
+    get:
+      operationId: getMyReferrals
+      tags: [wallet]
+      summary: Get referral stats for the current user
+      responses:
+        "200":
+          description: Referral stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyReferralStats"
+
+  /admin-panel/referrals:
+    get:
+      operationId: adminGetReferrals
+      tags: [admin]
+      summary: Admin — list all referrals with chain info
+      responses:
+        "200":
+          description: Referral list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminReferralEntry"
+
+  /admin-panel/users/{id}/reset-device:
+    post:
+      operationId: adminResetDevice
+      tags: [admin]
+      summary: Admin — clear device lock for a user
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Device lock cleared
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
 
   /facilities/search:
     get:
@@ -780,6 +850,12 @@ components:
         fullName:
           type: string
           description: Optional, used on first signup
+        deviceId:
+          type: string
+          description: Unique browser/device fingerprint for device locking
+        referralCode:
+          type: string
+          description: Referral code from a friend's invite link
       required: [phone, otp]
 
     AuthSession:
@@ -1395,3 +1471,52 @@ components:
         refLeadId:
           type: string
       required: [facilityName, ownerName, email, phone, type, address, city, pincode]
+
+    ReferralCodeInfo:
+      type: object
+      properties:
+        referralCode:
+          type: string
+        referrerName:
+          type: string
+      required: [referralCode, referrerName]
+
+    MyReferralStats:
+      type: object
+      properties:
+        referralCode:
+          type: string
+        totalReferrals:
+          type: integer
+        creditsEarned:
+          type: integer
+        referrals:
+          type: array
+          items:
+            type: object
+            properties:
+              newUserName:
+                type: string
+              createdAt:
+                type: string
+            required: [newUserName, createdAt]
+      required: [referralCode, totalReferrals, creditsEarned, referrals]
+
+    AdminReferralEntry:
+      type: object
+      properties:
+        id:
+          type: string
+        referrerName:
+          type: string
+        referrerPhone:
+          type: string
+        newUserName:
+          type: string
+        newUserPhone:
+          type: string
+        rewardStatus:
+          type: string
+        createdAt:
+          type: string
+      required: [id, referrerName, referrerPhone, newUserName, newUserPhone, rewardStatus, createdAt]
