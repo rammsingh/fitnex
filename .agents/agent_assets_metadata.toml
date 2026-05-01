@@ -23,3 +23,15 @@ id = "0c3ecMjoycHJ5pklNNoIy"
 uri = "file://artifacts/fitbharat/public/default-gym.png"
 type = "image"
 title = "Default Gym Image (fallback)"
+
+[[outputs]]
+id = "m0HmhbYk5e3vV8eaErwH6"
+uri = "file://docs/DEPLOYMENT.md"
+type = "text"
+title = "FitBharat — Deployment Guide"
+
+[[outputs]]
+id = "TMqlxULK-oqCj3bm5SMFm"
+uri = "file://docs/DESIGN.md"
+type = "text"
+title = "FitBharat — Detailed Design Document"

@@ -119,6 +119,11 @@ Hybrid local DB + live Overpass flow:
 5. "Bulk Email" button above results opens a modal to enter emails for all results at once
 Email template (`sendPromoEmail` in `email.ts`): subject "Boost your gym's reach with RKS Gym (FitBharat) 🚀", HTML branded email from RKS Global AI Consulting.
 
+## Documentation
+
+- `docs/DEPLOYMENT.md` — Full deployment guide: env vars, DB setup, Replit publishing, rollback, SMTP, security
+- `docs/DESIGN.md` — Detailed design: architecture, module design, DB schema, API patterns, business rules, security
+
 ## Bug Fixes (v1.1 → post-testing)
 
 | Bug | Location | Fix |
@@ -131,6 +136,12 @@ Email template (`sendPromoEmail` in `email.ts`): subject "Boost your gym's reach
 | Missing `queryKey` in `UseQueryOptions` (7 locations) | App.tsx, booking-detail, facility, home, marketing | Added correct queryKey from generated key getters |
 | `AdminFacility[]` typed as `{}` via `NonNullable<ReturnType<…>["data"]>` | `admin.tsx` | Changed prop type to explicit `AdminFacility[]` |
 | Standalone "Add Lead" buttons didn't clear prefill state | `marketing.tsx` | Added `setPrefill(undefined)` before `setAddOpen(true)` |
+| `const json: T = await resp.json()` — TS2322 unknown type | `scripts/seedOsmLocations.ts:66` | Changed to `as` cast: `await resp.json() as T` |
+| Missing `try/catch` on `/discover/near` DB query | `discover.ts` | Wrapped in try/catch; returns 500 on DB failure |
+| Missing `try/catch` on `sendPromoEmail` call | `discover.ts` | Wrapped in try/catch; returns 500 on send failure |
+| Missing `try/catch` on `/bookings/summary`, `/bookings`, `/bookings/:id`, `/bookings/:id/checkin` | `bookings.ts` | All wrapped; return structured 500 |
+| Missing `try/catch` on `/admin/facilities/:id/attendance`, `/admin/facilities/:id/bulk-slots`, `/admin/checkin/scan` | `partnerDesk.ts` | All wrapped; return structured 500 |
+| Hardcoded `"fitbharat-dev-secret"` fallback for SESSION_SECRET | `bookings.ts` checkin, `partnerDesk.ts` TOTP | Logs an error if SESSION_SECRET missing; fallback string now clearly labeled `DO-NOT-USE-IN-PROD` |
 
 ## Business Rules
 

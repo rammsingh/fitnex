@@ -32,65 +32,70 @@ router.get(
     const facilityId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
     const userId = req.user!.id;
 
-    const [facility] = await db
-      .select({ id: facilitiesTable.id })
-      .from(facilitiesTable)
-      .where(and(eq(facilitiesTable.id, facilityId), eq(facilitiesTable.ownerId, userId)));
+    try {
+      const [facility] = await db
+        .select({ id: facilitiesTable.id })
+        .from(facilitiesTable)
+        .where(and(eq(facilitiesTable.id, facilityId), eq(facilitiesTable.ownerId, userId)));
 
-    if (!facility) {
-      res.status(404).json({ error: "Facility not found or not yours" });
-      return;
+      if (!facility) {
+        res.status(404).json({ error: "Facility not found or not yours" });
+        return;
+      }
+
+      const slots = await db
+        .select({
+          id: slotsTable.id,
+          startTime: slotsTable.startTime,
+          endTime: slotsTable.endTime,
+          totalCapacity: slotsTable.totalCapacity,
+          currentOccupancy: slotsTable.currentOccupancy,
+          creditCost: slotsTable.creditCost,
+          activityName: slotsTable.activityName,
+          isPeakHour: slotsTable.isPeakHour,
+        })
+        .from(slotsTable)
+        .where(eq(slotsTable.facilityId, facilityId))
+        .orderBy(slotsTable.startTime);
+
+      if (slots.length === 0) {
+        res.json({ slots: [] });
+        return;
+      }
+
+      const slotIds = slots.map((s) => s.id);
+
+      const bookingCounts = await db
+        .select({
+          slotId: bookingsTable.slotId,
+          status: bookingsTable.status,
+          cnt: count(),
+        })
+        .from(bookingsTable)
+        .where(and(inArray(bookingsTable.slotId, slotIds)))
+        .groupBy(bookingsTable.slotId, bookingsTable.status);
+
+      const bySlot: Record<string, Record<string, number>> = {};
+      for (const row of bookingCounts) {
+        bySlot[row.slotId] ??= {};
+        bySlot[row.slotId][row.status] = Number(row.cnt);
+      }
+
+      const result = slots.map((s) => {
+        const counts = bySlot[s.id] ?? {};
+        return {
+          ...s,
+          bookedCount:   counts["BOOKED"]    ?? 0,
+          attendedCount: counts["ATTENDED"]  ?? 0,
+          cancelledCount:counts["CANCELLED"] ?? 0,
+        };
+      });
+
+      res.json({ slots: result });
+    } catch (err) {
+      req.log.error({ err }, "attendance fetch error");
+      res.status(500).json({ error: "Failed to load attendance data" });
     }
-
-    const slots = await db
-      .select({
-        id: slotsTable.id,
-        startTime: slotsTable.startTime,
-        endTime: slotsTable.endTime,
-        totalCapacity: slotsTable.totalCapacity,
-        currentOccupancy: slotsTable.currentOccupancy,
-        creditCost: slotsTable.creditCost,
-        activityName: slotsTable.activityName,
-        isPeakHour: slotsTable.isPeakHour,
-      })
-      .from(slotsTable)
-      .where(eq(slotsTable.facilityId, facilityId))
-      .orderBy(slotsTable.startTime);
-
-    if (slots.length === 0) {
-      res.json({ slots: [] });
-      return;
-    }
-
-    const slotIds = slots.map((s) => s.id);
-
-    const bookingCounts = await db
-      .select({
-        slotId: bookingsTable.slotId,
-        status: bookingsTable.status,
-        cnt: count(),
-      })
-      .from(bookingsTable)
-      .where(and(inArray(bookingsTable.slotId, slotIds)))
-      .groupBy(bookingsTable.slotId, bookingsTable.status);
-
-    const bySlot: Record<string, Record<string, number>> = {};
-    for (const row of bookingCounts) {
-      bySlot[row.slotId] ??= {};
-      bySlot[row.slotId][row.status] = Number(row.cnt);
-    }
-
-    const result = slots.map((s) => {
-      const counts = bySlot[s.id] ?? {};
-      return {
-        ...s,
-        bookedCount:   counts["BOOKED"]    ?? 0,
-        attendedCount: counts["ATTENDED"]  ?? 0,
-        cancelledCount:counts["CANCELLED"] ?? 0,
-      };
-    });
-
-    res.json({ slots: result });
   },
 );
 
@@ -102,48 +107,53 @@ router.post(
     const facilityId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
     const userId = req.user!.id;
 
-    const [facility] = await db
-      .select({ id: facilitiesTable.id, baseCreditCost: facilitiesTable.baseCreditCost })
-      .from(facilitiesTable)
-      .where(and(eq(facilitiesTable.id, facilityId), eq(facilitiesTable.ownerId, userId)));
+    try {
+      const [facility] = await db
+        .select({ id: facilitiesTable.id, baseCreditCost: facilitiesTable.baseCreditCost })
+        .from(facilitiesTable)
+        .where(and(eq(facilitiesTable.id, facilityId), eq(facilitiesTable.ownerId, userId)));
 
-    if (!facility) {
-      res.status(404).json({ error: "Facility not found or not yours" });
-      return;
+      if (!facility) {
+        res.status(404).json({ error: "Facility not found or not yours" });
+        return;
+      }
+
+      const { slots } = req.body as {
+        slots: Array<{
+          startTime: string;
+          endTime: string;
+          totalCapacity: number;
+          creditCost: number;
+          activityName?: string;
+          isPeakHour?: boolean;
+        }>;
+      };
+
+      if (!Array.isArray(slots) || slots.length === 0) {
+        res.status(400).json({ error: "slots array is required" });
+        return;
+      }
+      if (slots.length > 200) {
+        res.status(400).json({ error: "Max 200 slots per bulk upload" });
+        return;
+      }
+
+      const rows = slots.map((s) => ({
+        facilityId,
+        startTime: new Date(s.startTime),
+        endTime: new Date(s.endTime),
+        totalCapacity: Math.max(1, s.totalCapacity),
+        creditCost: Math.max(1, s.creditCost),
+        activityName: s.activityName ?? null,
+        isPeakHour: s.isPeakHour ?? false,
+      }));
+
+      const created = await db.insert(slotsTable).values(rows).returning({ id: slotsTable.id });
+      res.json({ created: created.length });
+    } catch (err) {
+      req.log.error({ err }, "bulk-slots insert error");
+      res.status(500).json({ error: "Failed to create slots" });
     }
-
-    const { slots } = req.body as {
-      slots: Array<{
-        startTime: string;
-        endTime: string;
-        totalCapacity: number;
-        creditCost: number;
-        activityName?: string;
-        isPeakHour?: boolean;
-      }>;
-    };
-
-    if (!Array.isArray(slots) || slots.length === 0) {
-      res.status(400).json({ error: "slots array is required" });
-      return;
-    }
-    if (slots.length > 200) {
-      res.status(400).json({ error: "Max 200 slots per bulk upload" });
-      return;
-    }
-
-    const rows = slots.map((s) => ({
-      facilityId,
-      startTime: new Date(s.startTime),
-      endTime: new Date(s.endTime),
-      totalCapacity: Math.max(1, s.totalCapacity),
-      creditCost: Math.max(1, s.creditCost),
-      activityName: s.activityName ?? null,
-      isPeakHour: s.isPeakHour ?? false,
-    }));
-
-    const created = await db.insert(slotsTable).values(rows).returning({ id: slotsTable.id });
-    res.json({ created: created.length });
   },
 );
 
@@ -161,6 +171,7 @@ router.post(
 
     const userId = req.user!.id;
 
+    try {
     // Load booking + slot + facility
     const [row] = await db
       .select({
@@ -220,6 +231,10 @@ router.post(
       bookingId,
       message: "Check-in successful — member marked ATTENDED",
     });
+    } catch (err) {
+      req.log.error({ err }, "checkin/scan error");
+      res.status(500).json({ valid: false, error: "Check-in failed — please retry" });
+    }
   },
 );
 

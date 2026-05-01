@@ -30,48 +30,53 @@ router.get("/discover/near", async (req, res): Promise<void> => {
     return;
   }
 
-  // Haversine formula using PostgreSQL trig functions
-  // distance_km = 2 * R * asin( sqrt( sin²(Δφ/2) + cos(φ1)·cos(φ2)·sin²(Δλ/2) ) )
-  // R = 6371 km
-  const distanceExpr = sql<number>`
-    6371.0 * 2 * ASIN(
-      SQRT(
-        POWER(SIN(RADIANS(${osmLocationsTable.latitude} - ${lat}) / 2), 2)
-        + COS(RADIANS(${lat}))
-          * COS(RADIANS(${osmLocationsTable.latitude}))
-          * POWER(SIN(RADIANS(${osmLocationsTable.longitude} - ${lon}) / 2), 2)
+  try {
+    // Haversine formula using PostgreSQL trig functions
+    // distance_km = 2 * R * asin( sqrt( sin²(Δφ/2) + cos(φ1)·cos(φ2)·sin²(Δλ/2) ) )
+    // R = 6371 km
+    const distanceExpr = sql<number>`
+      6371.0 * 2 * ASIN(
+        SQRT(
+          POWER(SIN(RADIANS(${osmLocationsTable.latitude} - ${lat}) / 2), 2)
+          + COS(RADIANS(${lat}))
+            * COS(RADIANS(${osmLocationsTable.latitude}))
+            * POWER(SIN(RADIANS(${osmLocationsTable.longitude} - ${lon}) / 2), 2)
+        )
       )
-    )
-  `;
+    `;
 
-  const typeCondition = type === "ALL"
-    ? sql`1=1`
-    : sql`${osmLocationsTable.type} = ${type}`;
+    const typeCondition = type === "ALL"
+      ? sql`1=1`
+      : sql`${osmLocationsTable.type} = ${type}`;
 
-  const results = await db
-    .select({
-      id:          osmLocationsTable.id,
-      name:        osmLocationsTable.name,
-      type:        osmLocationsTable.type,
-      city:        osmLocationsTable.city,
-      region:      osmLocationsTable.region,
-      address:     osmLocationsTable.address,
-      phone:       osmLocationsTable.phone,
-      website:     osmLocationsTable.website,
-      latitude:    osmLocationsTable.latitude,
-      longitude:   osmLocationsTable.longitude,
-      distanceKm:  distanceExpr,
-    })
-    .from(osmLocationsTable)
-    .where(sql`${distanceExpr} <= ${radius} AND ${typeCondition}`)
-    .orderBy(distanceExpr)
-    .limit(limit);
+    const results = await db
+      .select({
+        id:          osmLocationsTable.id,
+        name:        osmLocationsTable.name,
+        type:        osmLocationsTable.type,
+        city:        osmLocationsTable.city,
+        region:      osmLocationsTable.region,
+        address:     osmLocationsTable.address,
+        phone:       osmLocationsTable.phone,
+        website:     osmLocationsTable.website,
+        latitude:    osmLocationsTable.latitude,
+        longitude:   osmLocationsTable.longitude,
+        distanceKm:  distanceExpr,
+      })
+      .from(osmLocationsTable)
+      .where(sql`${distanceExpr} <= ${radius} AND ${typeCondition}`)
+      .orderBy(distanceExpr)
+      .limit(limit);
 
-  res.json({
-    total:  results.length,
-    source: "local_db",
-    results,
-  });
+    res.json({
+      total:  results.length,
+      source: "local_db",
+      results,
+    });
+  } catch (err) {
+    req.log.error({ err }, "discover/near db error");
+    res.status(500).json({ error: "Failed to query nearby locations" });
+  }
 });
 
 /**
@@ -92,8 +97,13 @@ router.post("/discover/promo-email", requireAuth, async (req, res): Promise<void
     return;
   }
 
-  await sendPromoEmail({ to, facilityName, facilityAddress, ownerName, city });
-  res.json({ ok: true, sent: 1, to });
+  try {
+    await sendPromoEmail({ to, facilityName, facilityAddress, ownerName, city });
+    res.json({ ok: true, sent: 1, to });
+  } catch (err) {
+    req.log.error({ err }, "promo-email send error");
+    res.status(500).json({ error: "Failed to send email" });
+  }
 });
 
 /**

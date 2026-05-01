@@ -186,41 +186,46 @@ function bookingWithFacilityDto(row: {
 
 router.get("/bookings/summary", requireAuth, async (req, res): Promise<void> => {
   const userId = req.user!.id;
-  const rows = await loadBookingWithFacility(userId);
+  try {
+    const rows = await loadBookingWithFacility(userId);
 
-  const now = new Date();
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
 
-  let upcoming = 0;
-  let attended = 0;
-  let cancelled = 0;
-  let creditsSpentThisMonth = 0;
-  let nextBookingRow: typeof rows[number] | undefined;
+    let upcoming = 0;
+    let attended = 0;
+    let cancelled = 0;
+    let creditsSpentThisMonth = 0;
+    let nextBookingRow: typeof rows[number] | undefined;
 
-  for (const row of rows) {
-    if (row.booking.status === "BOOKED" && new Date(row.slot.startTime) >= now) {
-      upcoming += 1;
-      if (!nextBookingRow || new Date(row.slot.startTime) < new Date(nextBookingRow.slot.startTime)) {
-        nextBookingRow = row;
+    for (const row of rows) {
+      if (row.booking.status === "BOOKED" && new Date(row.slot.startTime) >= now) {
+        upcoming += 1;
+        if (!nextBookingRow || new Date(row.slot.startTime) < new Date(nextBookingRow.slot.startTime)) {
+          nextBookingRow = row;
+        }
+      }
+      if (row.booking.status === "ATTENDED") attended += 1;
+      if (row.booking.status === "CANCELLED") cancelled += 1;
+
+      if (row.booking.status !== "CANCELLED" && new Date(row.booking.createdAt) >= monthStart) {
+        creditsSpentThisMonth += row.booking.creditsCharged;
       }
     }
-    if (row.booking.status === "ATTENDED") attended += 1;
-    if (row.booking.status === "CANCELLED") cancelled += 1;
 
-    if (row.booking.status !== "CANCELLED" && new Date(row.booking.createdAt) >= monthStart) {
-      creditsSpentThisMonth += row.booking.creditsCharged;
-    }
+    res.json(
+      GetBookingSummaryResponse.parse({
+        upcomingCount: upcoming,
+        attendedCount: attended,
+        cancelledCount: cancelled,
+        creditsSpentThisMonth,
+        nextBooking: nextBookingRow ? bookingWithFacilityDto(nextBookingRow) : null,
+      }),
+    );
+  } catch (err) {
+    req.log.error({ err }, "bookings/summary error");
+    res.status(500).json({ error: "Failed to load booking summary" });
   }
-
-  res.json(
-    GetBookingSummaryResponse.parse({
-      upcomingCount: upcoming,
-      attendedCount: attended,
-      cancelledCount: cancelled,
-      creditsSpentThisMonth,
-      nextBooking: nextBookingRow ? bookingWithFacilityDto(nextBookingRow) : null,
-    }),
-  );
 });
 
 router.get("/bookings", requireAuth, async (req, res): Promise<void> => {
@@ -232,11 +237,16 @@ router.get("/bookings", requireAuth, async (req, res): Promise<void> => {
   const userId = req.user!.id;
   const status = parsed.data.status ?? "ALL";
 
-  const rows = await loadBookingWithFacility(userId);
-  const filtered =
-    status === "ALL" ? rows : rows.filter((r) => r.booking.status === status);
+  try {
+    const rows = await loadBookingWithFacility(userId);
+    const filtered =
+      status === "ALL" ? rows : rows.filter((r) => r.booking.status === status);
 
-  res.json(ListBookingsResponse.parse(filtered.map(bookingWithFacilityDto)));
+    res.json(ListBookingsResponse.parse(filtered.map(bookingWithFacilityDto)));
+  } catch (err) {
+    req.log.error({ err }, "bookings list error");
+    res.status(500).json({ error: "Failed to load bookings" });
+  }
 });
 
 router.get("/bookings/:id", requireAuth, async (req, res): Promise<void> => {
@@ -246,13 +256,18 @@ router.get("/bookings/:id", requireAuth, async (req, res): Promise<void> => {
     return;
   }
   const userId = req.user!.id;
-  const rows = await loadBookingWithFacility(userId, id);
-  const row = rows[0];
-  if (!row) {
-    res.status(404).json({ error: "Booking not found" });
-    return;
+  try {
+    const rows = await loadBookingWithFacility(userId, id);
+    const row = rows[0];
+    if (!row) {
+      res.status(404).json({ error: "Booking not found" });
+      return;
+    }
+    res.json(GetBookingResponse.parse(bookingWithFacilityDto(row)));
+  } catch (err) {
+    req.log.error({ err }, "booking detail error");
+    res.status(500).json({ error: "Failed to load booking" });
   }
-  res.json(GetBookingResponse.parse(bookingWithFacilityDto(row)));
 });
 
 router.post("/bookings/:id/cancel", requireAuth, async (req, res): Promise<void> => {
@@ -347,32 +362,40 @@ router.get("/bookings/:id/checkin", requireAuth, async (req, res): Promise<void>
     return;
   }
   const userId = req.user!.id;
-  const rows = await loadBookingWithFacility(userId, id);
-  const row = rows[0];
-  if (!row) {
-    res.status(404).json({ error: "Booking not found" });
-    return;
+  try {
+    const rows = await loadBookingWithFacility(userId, id);
+    const row = rows[0];
+    if (!row) {
+      res.status(404).json({ error: "Booking not found" });
+      return;
+    }
+
+    // TOTP-style 30s rotating code derived from SESSION_SECRET
+    const period = 30;
+    const now = Math.floor(Date.now() / 1000);
+    const counter = Math.floor(now / period);
+    const secret = process.env.SESSION_SECRET;
+    if (!secret) {
+      req.log.error("SESSION_SECRET env var is not set — checkin codes are insecure");
+    }
+    const hmac = crypto.createHmac("sha1", secret ?? "fitbharat-dev-secret-DO-NOT-USE-IN-PROD").update(`${id}:${counter}`).digest("hex");
+    const code = (parseInt(hmac.slice(0, 6), 16) % 1000000).toString().padStart(6, "0");
+    const rotatesIn = period - (now % period);
+    const expiresAt = new Date((now + rotatesIn) * 1000);
+
+    res.json(
+      GetCheckinCodeResponse.parse({
+        code,
+        expiresAt,
+        rotatesInSeconds: rotatesIn,
+        bookingId: row.booking.id,
+        facilityName: row.facility.name,
+      }),
+    );
+  } catch (err) {
+    req.log.error({ err }, "booking checkin error");
+    res.status(500).json({ error: "Failed to generate check-in code" });
   }
-
-  // Mock TOTP-style 30s rotating code
-  const period = 30;
-  const now = Math.floor(Date.now() / 1000);
-  const counter = Math.floor(now / period);
-  const secret = process.env.SESSION_SECRET ?? "fitbharat-dev-secret";
-  const hmac = crypto.createHmac("sha1", secret).update(`${id}:${counter}`).digest("hex");
-  const code = (parseInt(hmac.slice(0, 6), 16) % 1000000).toString().padStart(6, "0");
-  const rotatesIn = period - (now % period);
-  const expiresAt = new Date((now + rotatesIn) * 1000);
-
-  res.json(
-    GetCheckinCodeResponse.parse({
-      code,
-      expiresAt,
-      rotatesInSeconds: rotatesIn,
-      bookingId: row.booking.id,
-      facilityName: row.facility.name,
-    }),
-  );
 });
 
 export default router;

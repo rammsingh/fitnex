@@ -63,7 +63,7 @@ async function fetchRegion(region: string, bounds: string): Promise<number> {
     return 0;
   }
 
-  const json: { elements: OsmElement[] } = await resp.json();
+  const json = (await resp.json()) as { elements: OsmElement[] };
   const elements = json.elements ?? [];
   console.log(`[${region}] Raw elements: ${elements.length}`);
 
