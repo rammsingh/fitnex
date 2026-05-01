@@ -269,12 +269,14 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       </main>
 
       {/* ── Footer ── */}
-      <footer className="hidden md:flex items-center justify-center gap-2.5 py-2 border-t text-[11px] text-muted-foreground bg-white">
-        <span className="opacity-60">Powered by</span>
+      <footer className="hidden md:flex items-center justify-center gap-2 py-2.5 border-t text-[11px] text-muted-foreground bg-white">
+        <span className="opacity-50">Powered by</span>
         <img src="/rks-logo.png" alt="RKS Global" className="h-5 w-5 object-contain opacity-80" />
-        <span className="font-semibold text-foreground/70">RKS Global AI Consulting Pvt. Ltd.</span>
-        <span className="opacity-40">·</span>
-        <span className="opacity-60">Greater Noida, Uttar Pradesh</span>
+        <span className="font-bold text-foreground/70">RKS Global</span>
+        <span className="opacity-30">·</span>
+        <span className="opacity-60">RKS Global AI Consulting Pvt. Ltd.</span>
+        <span className="opacity-30">·</span>
+        <span className="opacity-50">Greater Noida, Uttar Pradesh</span>
       </footer>
 
       {/* ── Mobile bottom nav — scoped to active module ── */}

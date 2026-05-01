@@ -1671,7 +1671,7 @@ export default function MarketingPage() {
   const [tab, setTab] = useState<MarketingTab>("leads");
 
   return (
-    <div className="container max-w-5xl mx-auto px-4 py-6 space-y-6">
+    <div className="container max-w-5xl mx-auto px-4 py-6 pb-24 md:pb-6 space-y-6">
       <div className="flex items-start justify-between flex-wrap gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Marketing Hub</h1>

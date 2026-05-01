@@ -100,7 +100,7 @@ export default function ProfilePage() {
   const referralLink = referralCode ? `${window.location.origin}?ref=${referralCode}` : "";
 
   return (
-    <div className="max-w-2xl mx-auto space-y-5 pb-10">
+    <div className="max-w-2xl mx-auto w-full px-4 space-y-5 pb-24 md:pb-10">
       {/* Header card */}
       <Card className="border-orange-200">
         <CardContent className="pt-6">

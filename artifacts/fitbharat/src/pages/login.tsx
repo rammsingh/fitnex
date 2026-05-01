@@ -215,11 +215,43 @@ export default function Login() {
       {/* Left hero */}
       <div className="hidden lg:flex flex-1 bg-primary items-center justify-center p-12 relative overflow-hidden">
         <div className="absolute inset-0 opacity-10 bg-[url('https://www.transparenttextures.com/patterns/stardust.png')] mix-blend-overlay" />
-        <div className="relative z-10 max-w-lg text-primary-foreground">
-          <h1 className="text-6xl font-bold tracking-tighter mb-6">FitBharat</h1>
-          <p className="text-2xl font-medium opacity-90 leading-tight">
-            One pass.<br />Every gym &amp; yoga studio in your city.
+        {/* Decorative circles */}
+        <div className="absolute -top-24 -right-24 w-72 h-72 bg-white/5 rounded-full" />
+        <div className="absolute -bottom-32 -left-16 w-96 h-96 bg-white/5 rounded-full" />
+
+        <div className="relative z-10 max-w-md text-primary-foreground">
+          <h1 className="text-6xl font-bold tracking-tighter mb-4">FitBharat</h1>
+          <p className="text-2xl font-medium opacity-90 leading-snug mb-8">
+            One pass. Every fitness venue in your city.
           </p>
+
+          {/* Activity pills */}
+          <div className="flex flex-wrap gap-2 mb-10">
+            {[
+              { emoji: "🏋️", label: "Gym" },
+              { emoji: "🧘", label: "Yoga" },
+              { emoji: "⚽", label: "Football" },
+              { emoji: "🏏", label: "Cricket" },
+              { emoji: "🥊", label: "Boxing" },
+              { emoji: "🏊", label: "Swimming" },
+              { emoji: "🎾", label: "Badminton" },
+              { emoji: "🏃", label: "CrossFit" },
+            ].map(({ emoji, label }) => (
+              <span key={label} className="flex items-center gap-1.5 bg-white/15 backdrop-blur-sm text-white text-sm font-medium px-3 py-1.5 rounded-full border border-white/20">
+                <span>{emoji}</span>{label}
+              </span>
+            ))}
+          </div>
+
+          {/* RKS Global branding */}
+          <div className="flex items-center gap-3 border-t border-white/20 pt-6">
+            <img src="/rks-logo.png" alt="RKS Global" className="h-8 w-8 object-contain bg-white/10 rounded-full p-1" />
+            <div>
+              <p className="text-xs font-bold text-white/90 leading-tight">RKS Global</p>
+              <p className="text-[11px] text-white/60 leading-tight">RKS Global AI Consulting Pvt. Ltd.</p>
+              <p className="text-[10px] text-white/50 leading-tight">Greater Noida, Uttar Pradesh</p>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -227,10 +259,18 @@ export default function Login() {
       <div className="flex-1 flex items-center justify-center p-4 sm:p-8">
         <div className="w-full max-w-md space-y-6">
 
-          {/* Mobile logo */}
-          <div className="lg:hidden flex items-center gap-2 mb-8">
-            <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold text-2xl">F</div>
-            <span className="font-bold text-2xl tracking-tight">FitBharat</span>
+          {/* Mobile hero — only shown on small screens */}
+          <div className="lg:hidden">
+            <div className="flex items-center gap-3 mb-3">
+              <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold text-2xl shrink-0">F</div>
+              <span className="font-bold text-2xl tracking-tight">FitBharat</span>
+            </div>
+            <p className="text-sm text-muted-foreground mb-3">One pass. Every fitness venue in your city.</p>
+            <div className="flex gap-1.5 flex-wrap mb-2">
+              {["🏋️ Gym","🧘 Yoga","⚽ Football","🏏 Cricket","🥊 Boxing","🏊 Swimming"].map((a) => (
+                <span key={a} className="text-xs bg-orange-50 text-orange-700 border border-orange-200 px-2 py-0.5 rounded-full font-medium">{a}</span>
+              ))}
+            </div>
           </div>
 
           {/* Remembered device — quick-login card */}
@@ -515,14 +555,15 @@ export default function Login() {
             <div className={`w-2 h-2 rounded-full transition-colors ${step !== "PHONE" ? "bg-primary" : "bg-primary/30"}`} />
           </div>
 
-          {/* Powered by */}
-          <div className="flex items-center justify-center gap-2 pt-1 text-[11px] text-muted-foreground">
-            <span className="opacity-60">Powered by</span>
-            <img src="/rks-logo.png" alt="RKS Global" className="h-4 w-4 object-contain opacity-70" />
-            <span className="font-semibold text-foreground/60">RKS Global AI Consulting Pvt. Ltd.</span>
-          </div>
-          <div className="text-center text-[10px] text-muted-foreground opacity-50 -mt-3">
-            Greater Noida, Uttar Pradesh
+          {/* Powered by — RKS Global */}
+          <div className="flex flex-col items-center gap-1 pt-1">
+            <div className="flex items-center gap-2">
+              <img src="/rks-logo.png" alt="RKS Global" className="h-5 w-5 object-contain opacity-80" />
+              <span className="text-xs font-bold text-foreground/70">RKS Global</span>
+            </div>
+            <p className="text-[10px] text-muted-foreground text-center leading-tight">
+              RKS Global AI Consulting Pvt. Ltd. · Greater Noida, Uttar Pradesh
+            </p>
           </div>
         </div>
       </div>

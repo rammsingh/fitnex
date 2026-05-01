@@ -587,7 +587,7 @@ export default function AdminPage() {
   const facilities = facilitiesQuery.data ?? [];
 
   return (
-    <div className="container max-w-5xl mx-auto px-4 py-6 space-y-6">
+    <div className="container max-w-5xl mx-auto px-4 py-6 pb-24 md:pb-6 space-y-6">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Partner Dashboard</h1>

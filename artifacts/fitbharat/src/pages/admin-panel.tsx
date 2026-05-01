@@ -1731,7 +1731,7 @@ export default function AdminPanelPage() {
   const [activeTab, setActiveTab] = useState<TabId>("overview");
 
   return (
-    <div className="container max-w-5xl mx-auto px-4 py-6 space-y-6">
+    <div className="container max-w-5xl mx-auto px-4 py-6 pb-24 md:pb-6 space-y-6">
       {/* Header */}
       <div className="flex items-start justify-between flex-wrap gap-4">
         <div>
