@@ -103,14 +103,14 @@ export default function Home() {
   }
 
   return (
-    <div className="flex-1 flex flex-col w-full h-[calc(100dvh-4rem)] md:flex-row overflow-hidden">
+    <div className="flex-1 flex flex-col w-full relative overflow-hidden">
       
-      {/* Left Panel: Content */}
-      <div className={`w-full md:w-[450px] lg:w-[500px] flex flex-col h-full bg-background border-r z-10 ${viewMode === 'MAP' ? 'hidden md:flex' : 'flex'}`}>
-        <div className="p-4 border-b space-y-3 shrink-0 bg-background/95 backdrop-blur-sm z-20">
+      {/* Full-width content panel */}
+      <div className={`w-full flex flex-col flex-1 bg-background ${viewMode === 'MAP' ? 'hidden' : 'flex'}`}>
+        <div className="p-4 border-b space-y-3 shrink-0 bg-background/95 backdrop-blur-sm z-20 sticky top-0">
           <div className="flex items-center justify-between">
             <h1 className="text-2xl font-bold tracking-tight">Discover</h1>
-            <div className="md:hidden flex bg-muted rounded-lg p-1">
+            <div className="flex bg-muted rounded-lg p-1">
               <button 
                 onClick={() => setViewMode("LIST")} 
                 className={`p-1.5 rounded-md transition-colors ${viewMode === 'LIST' ? 'bg-background shadow-sm' : 'text-muted-foreground'}`}
@@ -198,14 +198,14 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-6">
+        <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6 max-w-6xl mx-auto w-full">
           {featured && featured.length > 0 && !filterType && (
             <div className="space-y-3">
               <h2 className="text-sm font-bold text-muted-foreground uppercase tracking-wider">Featured near you</h2>
               <div className="flex gap-4 overflow-x-auto pb-2 snap-x snap-mandatory no-scrollbar">
                 {featured.map(facility => (
                   <Link key={facility.id} href={`/facility/${facility.id}`}>
-                    <Card className="min-w-[260px] cursor-pointer hover:border-primary/50 transition-colors snap-start">
+                    <Card className="min-w-[280px] md:min-w-[320px] cursor-pointer hover:border-primary/50 transition-colors snap-start">
                       <div className="h-32 bg-muted relative rounded-t-xl overflow-hidden">
                         <img
                           src={facility.imageUrl || `${import.meta.env.BASE_URL}default-gym.png`}
@@ -243,9 +243,9 @@ export default function Home() {
             </h2>
             
             {isLoadingFacilities ? (
-              <div className="space-y-4">
-                {[1,2,3].map(i => (
-                  <div key={i} className="h-32 rounded-xl bg-muted animate-pulse" />
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {[1,2,3,4,5,6].map(i => (
+                  <div key={i} className="h-[120px] rounded-xl bg-muted animate-pulse" />
                 ))}
               </div>
             ) : facilities?.length === 0 ? (
@@ -255,7 +255,7 @@ export default function Home() {
                 <p className="text-sm text-muted-foreground mt-1">Try expanding your search area</p>
               </div>
             ) : (
-              <div className="space-y-4 pb-20 md:pb-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pb-20 md:pb-4">
                 {facilities?.map((facility, idx) => (
                   <Link key={facility.id} href={`/facility/${facility.id}`}>
                     <Card 
@@ -312,8 +312,8 @@ export default function Home() {
         </div>
       </div>
 
-      {/* Right Panel: Map */}
-      <div className={`flex-1 h-full bg-muted relative ${viewMode === 'LIST' ? 'hidden md:block' : 'block'}`}>
+      {/* Map Panel — full screen overlay when toggled */}
+      <div className={`absolute inset-0 z-30 bg-muted ${viewMode === 'MAP' ? 'block' : 'hidden'}`}>
         <MapContainer 
           center={[location.lat, location.lon]} 
           zoom={13} 
@@ -364,10 +364,11 @@ export default function Home() {
           ))}
         </MapContainer>
         
-        {/* Floating Toggle button for mobile over map */}
-        <div className="md:hidden absolute top-4 right-4 z-[400]">
-          <Button variant="secondary" size="icon" onClick={() => setViewMode("LIST")} className="shadow-lg rounded-full">
-            <ListIcon className="w-5 h-5" />
+        {/* Floating back-to-list button */}
+        <div className="absolute top-4 left-4 z-[400]">
+          <Button variant="secondary" onClick={() => setViewMode("LIST")} className="shadow-lg gap-2 rounded-full font-semibold">
+            <ListIcon className="w-4 h-4" />
+            Back to List
           </Button>
         </div>
       </div>
