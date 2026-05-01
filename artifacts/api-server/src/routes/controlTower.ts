@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, desc, count, sum, ne } from "drizzle-orm";
+import { eq, desc, count, sum } from "drizzle-orm";
 import {
   db,
   usersTable,
@@ -7,26 +7,35 @@ import {
   bookingsTable,
   slotsTable,
   creditLedgerTable,
+  walletsTable,
 } from "@workspace/db";
 import { requireAuth, requireAdmin, requireSuperAdmin } from "../middlewares/session";
 
 const router: IRouter = Router();
 
 // ── User Registry (Admin+) ─────────────────────────────────────────────────
-router.get("/admin-panel/users", requireAuth, requireAdmin, async (_req, res): Promise<void> => {
-  const users = await db
-    .select({
-      id:           usersTable.id,
-      phone:        usersTable.phone,
-      fullName:     usersTable.fullName,
-      role:         usersTable.role,
-      isSuperAdmin: usersTable.isSuperAdmin,
-      createdAt:    usersTable.createdAt,
-    })
-    .from(usersTable)
-    .orderBy(desc(usersTable.createdAt));
+router.get("/admin-panel/users", requireAuth, requireAdmin, async (req, res): Promise<void> => {
+  try {
+    const users = await db
+      .select({
+        id:           usersTable.id,
+        phone:        usersTable.phone,
+        fullName:     usersTable.fullName,
+        role:         usersTable.role,
+        isSuperAdmin: usersTable.isSuperAdmin,
+        createdAt:    usersTable.createdAt,
+        balance:      walletsTable.balance,
+        bonusBalance: walletsTable.bonusBalance,
+      })
+      .from(usersTable)
+      .leftJoin(walletsTable, eq(walletsTable.userId, usersTable.id))
+      .orderBy(desc(usersTable.createdAt));
 
-  res.json(users);
+    res.json(users);
+  } catch (err) {
+    req.log.error(err, "Failed to fetch user registry");
+    res.status(500).json({ error: "Failed to fetch user registry" });
+  }
 });
 
 // ── Change a user's role (Super Admin only) ────────────────────────────────
@@ -64,6 +73,80 @@ router.put(
       .returning({ id: usersTable.id, role: usersTable.role });
 
     res.json(updated);
+  },
+);
+
+// ── Adjust a user's wallet balance (Super Admin only) ──────────────────────
+router.post(
+  "/admin-panel/users/:id/adjust-balance",
+  requireAuth,
+  requireSuperAdmin,
+  async (req, res): Promise<void> => {
+    const userId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    const { amount, note } = req.body as { amount?: number; note?: string };
+
+    if (typeof amount !== "number" || !Number.isInteger(amount) || amount === 0) {
+      res.status(400).json({ error: "amount must be a non-zero integer" });
+      return;
+    }
+    if (Math.abs(amount) > 100_000) {
+      res.status(400).json({ error: "amount cannot exceed ±1,00,000 credits per adjustment" });
+      return;
+    }
+
+    try {
+      const [target] = await db
+        .select({ id: usersTable.id })
+        .from(usersTable)
+        .where(eq(usersTable.id, userId));
+
+      if (!target) {
+        res.status(404).json({ error: "User not found" });
+        return;
+      }
+
+      await db.transaction(async (tx) => {
+        // Upsert wallet then adjust
+        await tx
+          .insert(walletsTable)
+          .values({ userId, balance: 0, bonusBalance: 0 })
+          .onConflictDoNothing();
+
+        const [before] = await tx
+          .select({ balance: walletsTable.balance })
+          .from(walletsTable)
+          .where(eq(walletsTable.userId, userId));
+
+        const currentBalance = before?.balance ?? 0;
+        const newBalance = amount > 0
+          ? currentBalance + amount
+          : Math.max(currentBalance + amount, 0);
+        const actualChange = newBalance - currentBalance;
+
+        await tx
+          .update(walletsTable)
+          .set({ balance: newBalance })
+          .where(eq(walletsTable.userId, userId));
+
+        await tx.insert(creditLedgerTable).values({
+          userId,
+          type: amount > 0 ? "TOPUP" : "REFUND",
+          amount: actualChange,
+          balanceAfter: newBalance,
+          description: note ?? (amount > 0 ? "Admin credit adjustment" : "Admin credit deduction"),
+        });
+      });
+
+      const [wallet] = await db
+        .select({ balance: walletsTable.balance, bonusBalance: walletsTable.bonusBalance })
+        .from(walletsTable)
+        .where(eq(walletsTable.userId, userId));
+
+      res.json({ ok: true, userId, balance: wallet?.balance ?? 0, bonusBalance: wallet?.bonusBalance ?? 0 });
+    } catch (err) {
+      req.log.error(err, "Failed to adjust user balance");
+      res.status(500).json({ error: "Failed to adjust balance" });
+    }
   },
 );
 

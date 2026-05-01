@@ -16,6 +16,11 @@ import {
   ChevronDown,
   ChevronUp,
   Coins,
+  Wallet,
+  Plus,
+  Minus,
+  Check,
+  X,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -51,6 +56,8 @@ interface UserRecord {
   role: string;
   isSuperAdmin: boolean;
   createdAt: string;
+  balance: number | null;
+  bonusBalance: number | null;
 }
 
 interface FacilityRecord {
@@ -176,22 +183,33 @@ function StatCard({
   value,
   sub,
   accent,
+  onClick,
 }: {
   icon: React.ElementType;
   label: string;
   value: string | number;
   sub?: string;
   accent?: string;
+  onClick?: () => void;
 }) {
   return (
-    <Card className="border-2" style={{ borderColor: accent ?? "#9E9E9E" }}>
+    <Card
+      className={`border-2 transition-all ${onClick ? "cursor-pointer hover:shadow-md hover:scale-[1.02]" : ""}`}
+      style={{ borderColor: accent ?? "#9E9E9E" }}
+      onClick={onClick}
+    >
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <CardTitle className="text-sm font-medium text-muted-foreground">{label}</CardTitle>
-        <Icon className="w-4 h-4 text-muted-foreground" />
+        <Icon className={`w-4 h-4 ${onClick ? "text-gray-500" : "text-muted-foreground"}`} />
       </CardHeader>
       <CardContent>
         <div className="text-3xl font-bold">{value}</div>
-        {sub && <p className="text-xs text-muted-foreground mt-1">{sub}</p>}
+        {sub && (
+          <p className="text-xs text-muted-foreground mt-1">
+            {sub}
+            {onClick && <span className="ml-1 text-gray-400">→ click to drill down</span>}
+          </p>
+        )}
       </CardContent>
     </Card>
   );
@@ -207,10 +225,16 @@ const ROLE_COLORS: Record<string, string> = {
 const VALID_ROLES = ["USER", "PARTNER", "ADMIN", "MARKETING"] as const;
 type Role = typeof VALID_ROLES[number];
 
+type BalanceAction = { userId: string; mode: "add" | "sub" };
+
 function UserRegistryTab({ isSuperAdmin }: { isSuperAdmin: boolean }) {
   const qc = useQueryClient();
   const { data, isLoading, isError } = useUserRegistry();
   const [changingId, setChangingId] = useState<string | null>(null);
+  const [balanceAction, setBalanceAction] = useState<BalanceAction | null>(null);
+  const [balanceAmount, setBalanceAmount] = useState("");
+  const [balanceNote, setBalanceNote] = useState("");
+  const [balanceError, setBalanceError] = useState("");
 
   const changeRole = useMutation({
     mutationFn: async ({ id, role }: { id: string; role: string }) => {
@@ -229,6 +253,45 @@ function UserRegistryTab({ isSuperAdmin }: { isSuperAdmin: boolean }) {
     },
   });
 
+  const adjustBalance = useMutation({
+    mutationFn: async ({ id, amount, note }: { id: string; amount: number; note: string }) => {
+      const r = await fetch(`${BASE()}api/admin-panel/users/${id}/adjust-balance`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amount, note }),
+        credentials: "include",
+      });
+      if (!r.ok) {
+        const err = await r.json().catch(() => ({ error: "Failed" }));
+        throw new Error((err as { error?: string }).error ?? "Failed");
+      }
+      return r.json();
+    },
+    onSuccess: () => {
+      setBalanceAction(null);
+      setBalanceAmount("");
+      setBalanceNote("");
+      setBalanceError("");
+      qc.invalidateQueries({ queryKey: ["admin-users"] });
+    },
+    onError: (e: Error) => setBalanceError(e.message),
+  });
+
+  const submitBalance = (userId: string) => {
+    const n = parseInt(balanceAmount, 10);
+    if (!balanceAmount || isNaN(n) || n <= 0) {
+      setBalanceError("Enter a positive whole number");
+      return;
+    }
+    if (n > 100_000) {
+      setBalanceError("Max ±1,00,000 per adjustment");
+      return;
+    }
+    setBalanceError("");
+    const signed = balanceAction?.mode === "sub" ? -n : n;
+    adjustBalance.mutate({ id: userId, amount: signed, note: balanceNote || (signed > 0 ? "Admin credit adjustment" : "Admin credit deduction") });
+  };
+
   if (isLoading) return <div className="text-center py-12 text-muted-foreground">Loading users…</div>;
   if (isError)
     return (
@@ -240,11 +303,15 @@ function UserRegistryTab({ isSuperAdmin }: { isSuperAdmin: boolean }) {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-2">
         <p className="text-sm text-muted-foreground">
           {data?.length ?? 0} registered accounts
-          {isSuperAdmin && " · Role changes enabled"}
+          {isSuperAdmin && " · Role changes & balance adjustments enabled"}
         </p>
+        <div className="flex items-center gap-1.5 text-xs text-muted-foreground bg-gray-100 rounded px-2 py-1">
+          <Wallet className="w-3.5 h-3.5" />
+          Balance = purchased credits &nbsp;|&nbsp; Bonus = welcome/promo credits
+        </div>
       </div>
       <div className="overflow-x-auto rounded-lg border border-gray-300">
         <table className="w-full text-sm">
@@ -253,64 +320,166 @@ function UserRegistryTab({ isSuperAdmin }: { isSuperAdmin: boolean }) {
               <th className="px-4 py-2 text-left">Name</th>
               <th className="px-4 py-2 text-left">Phone</th>
               <th className="px-4 py-2 text-left">Role</th>
+              <th className="px-4 py-2 text-right">Balance</th>
+              <th className="px-4 py-2 text-right">Bonus</th>
               <th className="px-4 py-2 text-left">Joined</th>
-              {isSuperAdmin && <th className="px-4 py-2 text-left">Action</th>}
+              {isSuperAdmin && <th className="px-4 py-2 text-left">Actions</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200">
-            {(data ?? []).map((u) => (
-              <tr key={u.id} className="bg-white hover:bg-gray-50">
-                <td className="px-4 py-2.5 font-medium">
-                  {u.fullName}
-                  {u.isSuperAdmin && (
-                    <ShieldCheck className="inline w-3.5 h-3.5 ml-1 text-gray-600" />
-                  )}
-                </td>
-                <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{u.phone}</td>
-                <td className="px-4 py-2.5">
-                  <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${ROLE_COLORS[u.role] ?? "bg-gray-100 text-gray-700"}`}>
-                    {u.role}
-                  </span>
-                </td>
-                <td className="px-4 py-2.5 text-xs text-muted-foreground">
-                  {new Date(u.createdAt).toLocaleDateString("en-IN")}
-                </td>
-                {isSuperAdmin && (
-                  <td className="px-4 py-2.5">
-                    {u.isSuperAdmin ? (
-                      <span className="text-xs text-muted-foreground italic">protected</span>
-                    ) : changingId === u.id ? (
-                      <div className="flex items-center gap-1">
-                        <select
-                          className="text-xs border rounded px-1 py-0.5"
-                          defaultValue={u.role}
-                          onChange={(e) => changeRole.mutate({ id: u.id, role: e.target.value })}
-                        >
-                          {VALID_ROLES.map((r) => (
-                            <option key={r} value={r}>{r}</option>
-                          ))}
-                        </select>
-                        <button
-                          className="text-xs text-muted-foreground hover:text-destructive"
-                          onClick={() => setChangingId(null)}
-                        >
-                          ✕
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        className="text-xs font-medium text-gray-600 hover:text-primary flex items-center gap-1"
-                        onClick={() => setChangingId(u.id)}
-                      >
-                        <UserCog className="w-3.5 h-3.5" />
-                        Change
-                        <ChevronDown className="w-3 h-3" />
-                      </button>
+            {(data ?? []).map((u) => {
+              const isBalanceOpen = balanceAction?.userId === u.id;
+              return (
+                <>
+                  <tr key={u.id} className="bg-white hover:bg-gray-50">
+                    <td className="px-4 py-2.5 font-medium">
+                      {u.fullName}
+                      {u.isSuperAdmin && (
+                        <ShieldCheck className="inline w-3.5 h-3.5 ml-1 text-gray-600" />
+                      )}
+                    </td>
+                    <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{u.phone}</td>
+                    <td className="px-4 py-2.5">
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${ROLE_COLORS[u.role] ?? "bg-gray-100 text-gray-700"}`}>
+                        {u.role}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2.5 text-right font-semibold text-primary tabular-nums">
+                      {u.balance !== null ? u.balance.toLocaleString("en-IN") : <span className="text-gray-400 font-normal">—</span>}
+                      <span className="text-xs font-normal text-muted-foreground ml-0.5">Cr</span>
+                    </td>
+                    <td className="px-4 py-2.5 text-right font-semibold text-amber-600 tabular-nums">
+                      {u.bonusBalance !== null ? u.bonusBalance.toLocaleString("en-IN") : <span className="text-gray-400 font-normal">—</span>}
+                      <span className="text-xs font-normal text-muted-foreground ml-0.5">Cr</span>
+                    </td>
+                    <td className="px-4 py-2.5 text-xs text-muted-foreground">
+                      {new Date(u.createdAt).toLocaleDateString("en-IN")}
+                    </td>
+                    {isSuperAdmin && (
+                      <td className="px-4 py-2.5">
+                        {u.isSuperAdmin ? (
+                          <span className="text-xs text-muted-foreground italic">protected</span>
+                        ) : (
+                          <div className="flex items-center gap-2 flex-wrap">
+                            {/* Role change */}
+                            {changingId === u.id ? (
+                              <div className="flex items-center gap-1">
+                                <select
+                                  className="text-xs border rounded px-1 py-0.5"
+                                  defaultValue={u.role}
+                                  onChange={(e) => changeRole.mutate({ id: u.id, role: e.target.value })}
+                                >
+                                  {VALID_ROLES.map((r) => (
+                                    <option key={r} value={r}>{r}</option>
+                                  ))}
+                                </select>
+                                <button
+                                  className="text-xs text-muted-foreground hover:text-destructive"
+                                  onClick={() => setChangingId(null)}
+                                >
+                                  <X className="w-3 h-3" />
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                className="text-xs font-medium text-gray-600 hover:text-primary flex items-center gap-1 border border-gray-300 rounded px-1.5 py-0.5"
+                                onClick={() => { setChangingId(u.id); setBalanceAction(null); }}
+                              >
+                                <UserCog className="w-3 h-3" />
+                                Role
+                              </button>
+                            )}
+                            {/* Balance adjustment */}
+                            <button
+                              className={`text-xs font-medium flex items-center gap-1 border rounded px-1.5 py-0.5 transition-colors ${isBalanceOpen ? "bg-green-50 border-green-400 text-green-700" : "border-gray-300 text-gray-600 hover:text-primary"}`}
+                              onClick={() => {
+                                setChangingId(null);
+                                setBalanceError("");
+                                setBalanceAmount("");
+                                setBalanceNote("");
+                                setBalanceAction(isBalanceOpen ? null : { userId: u.id, mode: "add" });
+                              }}
+                            >
+                              <Wallet className="w-3 h-3" />
+                              Balance
+                            </button>
+                          </div>
+                        )}
+                      </td>
                     )}
-                  </td>
-                )}
-              </tr>
-            ))}
+                  </tr>
+                  {/* Inline balance adjustment panel */}
+                  {isBalanceOpen && isSuperAdmin && (
+                    <tr key={`${u.id}-balance`} className="bg-green-50 border-green-200">
+                      <td colSpan={isSuperAdmin ? 7 : 6} className="px-4 py-3">
+                        <div className="flex flex-wrap items-end gap-3">
+                          <div className="flex flex-col gap-1">
+                            <span className="text-xs font-medium text-gray-600">Adjust balance for <strong>{u.fullName}</strong> (current: {(u.balance ?? 0).toLocaleString("en-IN")} Cr)</span>
+                            <div className="flex items-center gap-2">
+                              <button
+                                className={`flex items-center gap-1 px-2 py-1 text-xs rounded border font-medium transition-colors ${balanceAction.mode === "add" ? "bg-green-600 text-white border-green-600" : "border-gray-300 text-gray-600 hover:bg-gray-50"}`}
+                                onClick={() => setBalanceAction({ userId: u.id, mode: "add" })}
+                              >
+                                <Plus className="w-3 h-3" /> Add
+                              </button>
+                              <button
+                                className={`flex items-center gap-1 px-2 py-1 text-xs rounded border font-medium transition-colors ${balanceAction.mode === "sub" ? "bg-red-600 text-white border-red-600" : "border-gray-300 text-gray-600 hover:bg-gray-50"}`}
+                                onClick={() => setBalanceAction({ userId: u.id, mode: "sub" })}
+                              >
+                                <Minus className="w-3 h-3" /> Deduct
+                              </button>
+                            </div>
+                          </div>
+                          <div className="flex flex-col gap-1">
+                            <label className="text-xs text-gray-500">Credits</label>
+                            <input
+                              type="number"
+                              min={1}
+                              max={100000}
+                              placeholder="e.g. 500"
+                              value={balanceAmount}
+                              onChange={(e) => { setBalanceAmount(e.target.value); setBalanceError(""); }}
+                              className="border border-gray-300 rounded px-2 py-1 text-sm w-28 focus:outline-none focus:border-gray-500"
+                            />
+                          </div>
+                          <div className="flex flex-col gap-1 flex-1 min-w-[160px]">
+                            <label className="text-xs text-gray-500">Note (optional)</label>
+                            <input
+                              type="text"
+                              placeholder="Reason for adjustment…"
+                              value={balanceNote}
+                              onChange={(e) => setBalanceNote(e.target.value)}
+                              className="border border-gray-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-gray-500"
+                            />
+                          </div>
+                          <div className="flex items-end gap-2">
+                            <button
+                              disabled={adjustBalance.isPending}
+                              onClick={() => submitBalance(u.id)}
+                              className="flex items-center gap-1 px-3 py-1.5 bg-gray-800 text-white text-xs rounded font-medium hover:bg-gray-700 disabled:opacity-50"
+                            >
+                              <Check className="w-3 h-3" />
+                              {adjustBalance.isPending ? "Saving…" : "Apply"}
+                            </button>
+                            <button
+                              onClick={() => { setBalanceAction(null); setBalanceError(""); setBalanceAmount(""); }}
+                              className="flex items-center gap-1 px-2 py-1.5 text-xs text-muted-foreground hover:text-destructive"
+                            >
+                              <X className="w-3 h-3" /> Cancel
+                            </button>
+                          </div>
+                          {balanceError && (
+                            <div className="w-full text-xs text-destructive flex items-center gap-1">
+                              <AlertCircle className="w-3 h-3" /> {balanceError}
+                            </div>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -610,7 +779,7 @@ function FinancialReportTab() {
   );
 }
 
-function OverviewTab() {
+function OverviewTab({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
   const { data, isLoading, isError } = usePlatformStats();
 
   const unrealized = data ? data.creditsSold - data.creditsRealized : 0;
@@ -631,7 +800,11 @@ function OverviewTab() {
           <BarChart3 className="w-5 h-5" />Credits Sold vs. Realized
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Card className="border-2 border-gray-500 bg-gray-100">
+          <Card
+            className="border-2 border-gray-500 bg-gray-100 cursor-pointer hover:shadow-md hover:scale-[1.01] transition-all"
+            onClick={() => onNavigate("finance")}
+            title="View full Financial Report"
+          >
             <CardContent className="pt-6 space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium text-muted-foreground">Credits Sold</span>
@@ -648,17 +821,17 @@ function OverviewTab() {
               <div className="space-y-1">
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span>Realization rate</span>
-                  <span className="font-semibold">{realizationPct}%</span>
+                  <span className="font-semibold">{realizationPct}% &nbsp;·&nbsp; click for full report →</span>
                 </div>
                 <Progress value={realizationPct} className="h-2" />
               </div>
             </CardContent>
           </Card>
           <div className="grid grid-cols-2 gap-4 content-start">
-            <StatCard icon={RotateCcw} label="Refunded"       value={isLoading ? "—" : (data?.creditsRefunded ?? 0).toLocaleString("en-IN")} sub="from cancellations" accent="#9E9E9E" />
-            <StatCard icon={Gift}      label="Bonus Credits"  value={isLoading ? "—" : (data?.creditsBonus ?? 0).toLocaleString("en-IN")}    sub="promo & welcome"    accent="#9E9E9E" />
-            <StatCard icon={TrendingUp}  label="Conversion"   value={isLoading ? "—" : `${Math.round((data?.conversionRate ?? 0) * 100)}%`}  sub="sold → realized"    accent="#9E9E9E" />
-            <StatCard icon={IndianRupee} label="Gross GMV (₹)"value={isLoading ? "—" : `₹${(data?.creditsSold ?? 0).toLocaleString("en-IN")}`} sub="1 credit = ₹1"   accent="#9E9E9E" />
+            <StatCard icon={RotateCcw}   label="Refunded"       value={isLoading ? "—" : (data?.creditsRefunded ?? 0).toLocaleString("en-IN")} sub="from cancellations" accent="#9E9E9E" onClick={() => onNavigate("finance")} />
+            <StatCard icon={Gift}        label="Bonus Credits"   value={isLoading ? "—" : (data?.creditsBonus ?? 0).toLocaleString("en-IN")}    sub="promo & welcome"    accent="#9E9E9E" onClick={() => onNavigate("finance")} />
+            <StatCard icon={TrendingUp}  label="Conversion"      value={isLoading ? "—" : `${Math.round((data?.conversionRate ?? 0) * 100)}%`}  sub="sold → realized"    accent="#9E9E9E" onClick={() => onNavigate("finance")} />
+            <StatCard icon={IndianRupee} label="Gross GMV (₹)"   value={isLoading ? "—" : `₹${(data?.creditsSold ?? 0).toLocaleString("en-IN")}`} sub="1 credit = ₹1"  accent="#9E9E9E" onClick={() => onNavigate("finance")} />
           </div>
         </div>
       </section>
@@ -666,9 +839,9 @@ function OverviewTab() {
       <section className="space-y-4">
         <h2 className="text-lg font-semibold flex items-center gap-2"><BarChart3 className="w-5 h-5" />Operational Health</h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <StatCard icon={Users}    label="Registered Users"  value={isLoading ? "—" : (data?.activeUsers ?? 0)}      sub="cumulative accounts"    accent="#616161" />
-          <StatCard icon={Calendar} label="Total Bookings"    value={isLoading ? "—" : (data?.totalBookings ?? 0)}    sub="all time"               accent="#616161" />
-          <StatCard icon={Building2} label="Listed Facilities" value={isLoading ? "—" : (data?.totalFacilities ?? 0)} sub="gyms & yoga studios"    accent="#616161" />
+          <StatCard icon={Users}     label="Registered Users"  value={isLoading ? "—" : (data?.activeUsers ?? 0)}      sub="cumulative accounts"  accent="#616161" onClick={() => onNavigate("users")} />
+          <StatCard icon={Calendar}  label="Total Bookings"    value={isLoading ? "—" : (data?.totalBookings ?? 0)}    sub="all time"             accent="#616161" onClick={() => onNavigate("analytics")} />
+          <StatCard icon={Building2} label="Listed Facilities" value={isLoading ? "—" : (data?.totalFacilities ?? 0)} sub="gyms & yoga studios"  accent="#616161" onClick={() => onNavigate("facilities")} />
         </div>
       </section>
 
@@ -762,7 +935,7 @@ export default function AdminPanelPage() {
 
       {/* Tab content */}
       <div>
-        {activeTab === "overview"   && <OverviewTab />}
+        {activeTab === "overview"   && <OverviewTab onNavigate={setActiveTab} />}
         {activeTab === "users"      && <UserRegistryTab isSuperAdmin={isSuperAdmin} />}
         {activeTab === "facilities" && <FacilityRegistryTab />}
         {activeTab === "analytics"  && <BookingAnalyticsTab />}
