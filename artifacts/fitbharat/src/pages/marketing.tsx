@@ -212,6 +212,37 @@ async function queryLocalDB(
   }));
 }
 
+// Query our database by city name directly (no geocoding needed)
+async function queryLocalByCity(
+  city: string,
+  type: string,
+): Promise<DiscoveredPlace[]> {
+  const params = new URLSearchParams({ city, type, limit: "150" });
+  const base = import.meta.env.BASE_URL;
+  const r = await fetch(`${base}api/osm/facilities?${params.toString()}`);
+  if (!r.ok) return [];
+  const json: {
+    total: number;
+    offset: number;
+    results: {
+      id: number; name: string; type: string; city: string;
+      pincode: string | null; address: string; phone: string;
+      website: string; lat: number; lng: number;
+    }[];
+  } = await r.json();
+  return (json.results ?? []).map((row) => ({
+    osmId:   row.id,
+    name:    row.name,
+    type:    row.type as "GYM" | "YOGA" | "CLUB",
+    city:    row.city,
+    address: row.address,
+    phone:   row.phone,
+    website: row.website ?? "",
+    lat:     row.lat,
+    lon:     row.lng,
+  }));
+}
+
 /* ── Pincode Discover Component ────────────────────────────────────── */
 interface PincodeDiscoverProps {
   existingLeads: { name: string }[];
@@ -228,15 +259,27 @@ interface LeadPrefill {
 }
 
 function PincodeDiscover({ existingLeads, onAddLead }: PincodeDiscoverProps) {
-  const [pincode,    setPincode]    = useState("");
-  const [typeFilter, setTypeFilter] = useState("ALL");
-  const [loading,    setLoading]    = useState(false);
-  const [error,      setError]      = useState("");
-  const [places,     setPlaces]     = useState<DiscoveredPlace[]>([]);
-  const [searched,   setSearched]   = useState(false);
-  const [collapsed,  setCollapsed]  = useState(false);
+  const [pincode,      setPincode]      = useState("");
+  const [selectedCity, setSelectedCity] = useState("");
+  const [typeFilter,   setTypeFilter]   = useState("ALL");
+  const [loading,      setLoading]      = useState(false);
+  const [error,        setError]        = useState("");
+  const [places,       setPlaces]       = useState<DiscoveredPlace[]>([]);
+  const [searchLabel,  setSearchLabel]  = useState("");
+  const [searched,     setSearched]     = useState(false);
+  const [collapsed,    setCollapsed]    = useState(false);
   const [addedIds,      setAddedIds]      = useState<Set<number>>(new Set());
   const [dataSource,    setDataSource]    = useState<"local_db" | "overpass" | null>(null);
+
+  // ── Cities list from DB ──────────────────────────────────────────────
+  const [cities, setCities] = useState<{ city: string; count: number }[]>([]);
+  useEffect(() => {
+    const base = import.meta.env.BASE_URL;
+    fetch(`${base}api/osm/cities`)
+      .then((r) => r.json())
+      .then((data: { city: string; count: number }[]) => setCities(data))
+      .catch(() => {});
+  }, []);
 
   // ── Promo email (single) ────────────────────────────────────────────
   const [emailModal,    setEmailModal]    = useState<{ open: boolean; place: DiscoveredPlace | null }>({ open: false, place: null });
@@ -254,14 +297,28 @@ function PincodeDiscover({ existingLeads, onAddLead }: PincodeDiscoverProps) {
 
   const existingNames = new Set(existingLeads.map((l) => l.name.toLowerCase()));
 
+  const canSearch = pincode.length === 6 || selectedCity !== "";
+
   const handleSearch = useCallback(async () => {
-    if (pincode.length !== 6) { setError("Enter a valid 6-digit pincode"); return; }
+    if (!canSearch) { setError("Enter a pincode or select a city"); return; }
     setLoading(true); setError(""); setPlaces([]); setSearched(false); setDataSource(null);
+
     try {
+      // ── Mode A: city-only search (instant, DB only) ─────────────────
+      if (pincode.length !== 6 && selectedCity) {
+        const results = await queryLocalByCity(selectedCity, typeFilter);
+        setPlaces(results);
+        setSearchLabel(selectedCity);
+        setDataSource("local_db");
+        setSearched(true);
+        return;
+      }
+
+      // ── Mode B: pincode search ───────────────────────────────────────
       const geo = await geocodePincode(pincode);
       if (!geo) { setError("Pincode not found. Try a different pincode."); setLoading(false); return; }
 
-      // ── 1. Try local DB first (fast, no external API call) ──────────
+      // 1. Try local DB first (fast, no external API call)
       const localResults = await queryLocalDB(geo.lat, geo.lon, typeFilter, 5);
       if (localResults.length > 0) {
         const seen = new Set<string>();
@@ -274,12 +331,13 @@ function PincodeDiscover({ existingLeads, onAddLead }: PincodeDiscoverProps) {
           deduped.push(p);
         }
         setPlaces(deduped);
+        setSearchLabel(pincode);
         setDataSource("local_db");
         setSearched(true);
         return;
       }
 
-      // ── 2. Fallback: live Overpass query for unknown areas ──────────
+      // 2. Fallback: live Overpass query for unknown pincodes
       const query = buildOverpassQuery(geo.lat, geo.lon, typeFilter);
       const resp  = await fetch(OVERPASS, {
         method:  "POST",
@@ -300,6 +358,7 @@ function PincodeDiscover({ existingLeads, onAddLead }: PincodeDiscoverProps) {
         results.push(place);
       }
       setPlaces(results);
+      setSearchLabel(pincode);
       setDataSource("overpass");
       setSearched(true);
     } catch {
@@ -307,10 +366,10 @@ function PincodeDiscover({ existingLeads, onAddLead }: PincodeDiscoverProps) {
     } finally {
       setLoading(false);
     }
-  }, [pincode, typeFilter]);
+  }, [pincode, selectedCity, typeFilter, canSearch]);
 
-  const handleAdd = (p: DiscoveredPlace, searchedPincode: string) => {
-    onAddLead({ name: p.name, type: p.type, address: p.address, city: p.city, pincode: searchedPincode, contactPhone: p.phone });
+  const handleAdd = (p: DiscoveredPlace) => {
+    onAddLead({ name: p.name, type: p.type, address: p.address, city: p.city || selectedCity, pincode: pincode || "", contactPhone: p.phone });
     setAddedIds((s) => new Set([...s, p.osmId]));
   };
 
@@ -388,7 +447,7 @@ function PincodeDiscover({ existingLeads, onAddLead }: PincodeDiscoverProps) {
         <div className="flex items-center justify-between">
           <CardTitle className="text-base font-semibold flex items-center gap-2">
             <Telescope className="w-5 h-5 text-yellow-600" />
-            Discover Facilities Near Pincode
+            Discover Gyms, Yoga & Clubs
             <span className="text-xs font-normal text-muted-foreground ml-1">powered by OpenStreetMap</span>
           </CardTitle>
           <button onClick={() => setCollapsed((c) => !c)} className="text-muted-foreground hover:text-foreground transition-colors">
@@ -401,8 +460,9 @@ function PincodeDiscover({ existingLeads, onAddLead }: PincodeDiscoverProps) {
         <CardContent className="px-5 pb-5 space-y-4">
           {/* Input row */}
           <div className="flex flex-wrap gap-2 items-end">
-            <div className="space-y-1 flex-1 min-w-[140px]">
-              <label className="text-xs font-medium text-muted-foreground">Pincode *</label>
+            {/* Pincode */}
+            <div className="space-y-1 min-w-[130px] flex-1">
+              <label className="text-xs font-medium text-muted-foreground">Pincode</label>
               <div className="relative">
                 <MapPin className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
                 <Input
@@ -415,6 +475,28 @@ function PincodeDiscover({ existingLeads, onAddLead }: PincodeDiscoverProps) {
                 />
               </div>
             </div>
+
+            {/* OR divider */}
+            <div className="flex items-center pb-1 text-xs text-muted-foreground font-medium select-none">or</div>
+
+            {/* City dropdown */}
+            <div className="space-y-1 min-w-[150px] flex-1">
+              <label className="text-xs font-medium text-muted-foreground">City</label>
+              <select
+                value={selectedCity}
+                onChange={(e) => { setSelectedCity(e.target.value); setError(""); }}
+                className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring"
+              >
+                <option value="">Select city…</option>
+                {cities.map((c) => (
+                  <option key={c.city} value={c.city}>
+                    {c.city} ({c.count})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Facility Type */}
             <div className="space-y-1 min-w-[130px]">
               <label className="text-xs font-medium text-muted-foreground">Facility Type</label>
               <select
@@ -428,9 +510,10 @@ function PincodeDiscover({ existingLeads, onAddLead }: PincodeDiscoverProps) {
                 <option value="CLUB">Club</option>
               </select>
             </div>
+
             <Button
               onClick={handleSearch}
-              disabled={loading || pincode.length !== 6}
+              disabled={loading || !canSearch}
               className="bg-yellow-500 hover:bg-yellow-600 text-yellow-950 h-9"
             >
               {loading
@@ -454,8 +537,8 @@ function PincodeDiscover({ existingLeads, onAddLead }: PincodeDiscoverProps) {
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <p className="text-sm font-medium text-muted-foreground">
                   {places.length === 0
-                    ? "No fitness facilities found near this pincode."
-                    : `Found ${places.length} facilit${places.length === 1 ? "y" : "ies"} near ${pincode}`}
+                    ? `No fitness facilities found ${searchLabel ? `in ${searchLabel}` : "for your search"}.`
+                    : `Found ${places.length} facilit${places.length === 1 ? "y" : "ies"} ${searchLabel ? `in ${searchLabel}` : ""}`}
                 </p>
                 <div className="flex items-center gap-2 flex-wrap">
                   {dataSource && places.length > 0 && (
@@ -545,7 +628,7 @@ function PincodeDiscover({ existingLeads, onAddLead }: PincodeDiscoverProps) {
                       ) : (
                         <Button
                           size="sm"
-                          onClick={() => handleAdd(p, pincode)}
+                          onClick={() => handleAdd(p)}
                           className="bg-yellow-500 hover:bg-yellow-600 text-yellow-950"
                         >
                           <UserPlus className="w-3.5 h-3.5 mr-1" /> Add as Lead
@@ -560,9 +643,9 @@ function PincodeDiscover({ existingLeads, onAddLead }: PincodeDiscoverProps) {
 
           {!searched && !loading && (
             <p className="text-xs text-muted-foreground">
-              Enter any Indian pincode and search to discover gyms, yoga studios, and clubs.
-              Results for Delhi NCR, Mumbai, and Bengaluru are served from our local database (instant).
-              Other areas use live OpenStreetMap data. Click "Add as Lead" to track and invite them.
+              Enter a 6-digit pincode <strong>or</strong> select a city from the dropdown to discover gyms, yoga studios, and clubs.
+              City search returns instant results from our database of 11,000+ facilities.
+              Pincode search first checks our database, then falls back to live OpenStreetMap data.
             </p>
           )}
         </CardContent>

@@ -230,6 +230,27 @@ router.post("/facility/mark-verified", requireRole(["ADMIN"]), async (req, res):
   }
 });
 
+// ─── GET /api/osm/cities ─────────────────────────────────────────────────────
+// Returns distinct city names with facility count, sorted by count desc
+
+router.get("/osm/cities", async (_req, res): Promise<void> => {
+  try {
+    const cities = await db
+      .select({
+        city:  osmLocationsTable.city,
+        count: sql<number>`COUNT(*)`,
+      })
+      .from(osmLocationsTable)
+      .where(sql`${osmLocationsTable.city} <> ''`)
+      .groupBy(osmLocationsTable.city)
+      .orderBy(sql`COUNT(*) DESC`, osmLocationsTable.city);
+
+    res.json(cities);
+  } catch (err) {
+    res.status(500).json({ error: "Cities query failed" });
+  }
+});
+
 // ─── GET /api/osm/stats ─────────────────────────────────────────────────────
 // Pincode-level breakdown of facilities
 

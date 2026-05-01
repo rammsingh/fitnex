@@ -41,8 +41,14 @@ export const VerifyOtpBody = zod.object({
     .string()
     .optional()
     .describe("Referral code from a friend's invite link"),
-  lat: zod.number().optional().describe("Login latitude from device GPS"),
-  lon: zod.number().optional().describe("Login longitude from device GPS"),
+  lat: zod
+    .number()
+    .optional()
+    .describe("Login latitude captured from device GPS"),
+  lon: zod
+    .number()
+    .optional()
+    .describe("Login longitude captured from device GPS"),
 });
 
 export const VerifyOtpResponse = zod.object({

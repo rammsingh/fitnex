@@ -856,6 +856,14 @@ components:
         referralCode:
           type: string
           description: Referral code from a friend's invite link
+        lat:
+          type: number
+          format: float
+          description: Login latitude captured from device GPS
+        lon:
+          type: number
+          format: float
+          description: Login longitude captured from device GPS
       required: [phone, otp]
 
     AuthSession:

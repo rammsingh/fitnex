@@ -15,4 +15,8 @@ export interface OtpVerifyBody {
   deviceId?: string;
   /** Referral code from a friend's invite link */
   referralCode?: string;
+  /** Login latitude captured from device GPS */
+  lat?: number;
+  /** Login longitude captured from device GPS */
+  lon?: number;
 }
