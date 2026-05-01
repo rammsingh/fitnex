@@ -2,19 +2,25 @@
 
 **Product**: FitBharat — Credit-based fitness aggregator MVP  
 **Company**: RKS Global AI Consulting Pvt Ltd  
-**Version**: 1.0 — Phase 1 Pilot  
+**Version**: 2.0 — Phase 1 Pilot (Location Tracking + 11K Facility Database + City Discovery)  
 **Last Updated**: May 2026
 
 ---
 
 ## 1. Product Vision
 
-FitBharat is a credit-based fitness aggregator that connects urban gym-goers with gym and yoga facilities across Indian metro cities. Users purchase "Bharat Credits" (₹1 = 1 credit), discover nearby facilities on a live map, book sessions in seconds, and check in with a rotating QR code. Facility owners get a real-time partner portal for slot management and earnings tracking. A Marketing Hub enables the sales team to discover and onboard new gym partners using OpenStreetMap data and outreach emails.
+FitBharat is a credit-based fitness aggregator that connects urban gym-goers with gym and yoga facilities across Indian metro cities. Users purchase "Bharat Credits" (₹10 = 1 credit), discover nearby facilities on a live map, book sessions in seconds, and check in with a rotating QR code. Facility owners get a real-time partner portal for slot management and earnings tracking. A Marketing Hub enables the sales team to discover and onboard new gym partners using a 11,000+ facility database, city/pincode search, and outreach emails.
 
-### Phase 1 Cities
-- Delhi NCR
-- Mumbai Metropolitan Region
-- Bengaluru
+### Phase 1 Coverage
+
+| Region | Cities Covered | Facilities |
+|---|---|---|
+| Delhi NCR | Delhi, Noida, Gurgaon, Faridabad, Ghaziabad, Meerut | ~2,534 |
+| Mumbai NCR | Mumbai, Navi Mumbai, Thane, Dombivli, Kalyan | ~2,199 |
+| Bengaluru | Bengaluru, Whitefield, Electronic City, Sarjapur | ~2,602 |
+| Bihar | Patna, Muzaffarpur, Gaya, Bhagalpur, Purnia | ~2,055 |
+| Other India | Lucknow, Kanpur, Varanasi, Agra, Prayagraj, and more | ~1,654 |
+| **Total** | **98 cities** | **11,044** |
 
 ---
 
@@ -32,9 +38,14 @@ workspace/
 │   ├── api-spec/           # OpenAPI 3.0 spec (contract-first)
 │   ├── api-zod/            # Zod schemas (generated from OpenAPI)
 │   └── api-client-react/   # React Query hooks (generated from OpenAPI)
-└── scripts/
-    ├── seedFitBharat.ts    # Sample data seeder
-    └── seedOsmLocations.ts # 969-location OSM seeder
+├── scripts/
+│   ├── seedFitBharat.ts        # Sample data seeder
+│   ├── seedOsmLocations.ts     # 1,044-location OSM seeder
+│   ├── importCsvFacilities.ts  # 10,000-record CSV importer (idempotent)
+│   ├── enrichPincodes.ts       # Nominatim pincode enrichment
+│   └── syncOsmData.ts          # Live Overpass OSM sync
+└── attached_assets/
+    └── gym_yoga_club_10k_data_*.csv  # Source CSV (10,000 records)
 ```
 
 ### 2.2 Request Flow
@@ -111,12 +122,15 @@ POST /api/auth/otp/request  { phone }
   → stores OTP in-memory (dev: always "123456")
   → returns { sent: true, devOtp: "123456" }
 
-POST /api/auth/otp/verify   { phone, otp }
+POST /api/auth/otp/verify   { phone, otp, lat?, lon? }
   → creates/finds user row
+  → updates lastLoginAt = now(), lastLoginLat, lastLoginLon (if coords provided)
   → creates session (express-session, PostgreSQL store)
   → awards 100 welcome bonus credits on first login
   → returns { user: { id, phone, fullName, role, isSuperAdmin } }
 ```
+
+**Geolocation capture**: The login page silently requests `navigator.geolocation.getCurrentPosition` on mount. By the time the user taps "Verify", coordinates are ready and sent with the OTP payload. Denied permission gracefully degrades — login still succeeds, coordinates are stored as `null`.
 
 ### 4.2 Session
 
@@ -148,26 +162,32 @@ Super admin (`isSuperAdmin: true`) bypasses all role checks and can access all f
 
 ```sql
 users
-  id          UUID PK DEFAULT gen_random_uuid()
-  phone       TEXT UNIQUE NOT NULL
-  fullName    TEXT
-  role        ENUM('USER','PARTNER','ADMIN','MARKETING') DEFAULT 'USER'
-  isSuperAdmin BOOLEAN DEFAULT false
-  createdAt   TIMESTAMPTZ DEFAULT now()
+  id             UUID PK DEFAULT gen_random_uuid()
+  phone          TEXT UNIQUE NOT NULL
+  fullName       TEXT
+  role           ENUM('USER','PARTNER','ADMIN','MARKETING') DEFAULT 'USER'
+  isSuperAdmin   BOOLEAN DEFAULT false
+  deviceId       TEXT                         -- 1-per-device lock
+  referralCode   TEXT UNIQUE                  -- 8-char unique code
+  referredById   UUID FK → users.id
+  lastLoginAt    TIMESTAMPTZ                  -- updated on every login
+  lastLoginLat   REAL                         -- GPS latitude at last login
+  lastLoginLon   REAL                         -- GPS longitude at last login
+  createdAt      TIMESTAMPTZ DEFAULT now()
 
 wallets
   id           UUID PK
   userId       UUID FK → users.id UNIQUE
-  balance      INTEGER DEFAULT 0          -- purchased credits
-  bonusBalance INTEGER DEFAULT 0          -- welcome/promotional credits
+  balance      INTEGER DEFAULT 0             -- purchased credits (₹10 = 1 credit)
+  bonusBalance INTEGER DEFAULT 0             -- welcome/promotional credits
   updatedAt    TIMESTAMPTZ
 
 credit_ledger
   id          UUID PK
   userId      UUID FK → users.id
-  type        ENUM('TOPUP','BOOKING','REFUND','BONUS')
-  amount      INTEGER                     -- positive = added, negative = deducted
-  refId       TEXT                        -- bookingId or paymentId
+  type        ENUM('TOPUP','BOOKING','REFUND','BONUS','REFERRAL_BONUS')
+  amount      INTEGER                        -- positive = added, negative = deducted
+  refId       TEXT                           -- bookingId or paymentId
   note        TEXT
   createdAt   TIMESTAMPTZ
 
@@ -226,15 +246,22 @@ notifications
   isRead      BOOLEAN DEFAULT false
   refId       TEXT
   createdAt   TIMESTAMPTZ
+
+referrals
+  id            UUID PK
+  referrerId    UUID FK → users.id
+  newUserId     UUID FK → users.id
+  rewardStatus  ENUM('PENDING','AWARDED','FAILED') DEFAULT 'PENDING'
+  createdAt     TIMESTAMPTZ
 ```
 
-### 5.2 Marketing Tables
+### 5.2 Marketing & Facility Discovery Tables
 
 ```sql
 leads
   id            UUID PK
   name          TEXT NOT NULL
-  type          TEXT                      -- GYM / YOGA / CLUB
+  type          TEXT                       -- GYM / YOGA / CLUB
   address       TEXT
   city          TEXT
   pincode       TEXT
@@ -247,19 +274,31 @@ leads
   createdAt     TIMESTAMPTZ
 
 osm_locations
-  id          SERIAL PK
-  osmId       BIGINT UNIQUE
-  name        TEXT NOT NULL
-  type        TEXT NOT NULL              -- GYM / YOGA / CLUB
-  city        TEXT
-  region      TEXT
-  address     TEXT
-  phone       TEXT
-  website     TEXT
-  latitude    REAL NOT NULL
-  longitude   REAL NOT NULL
-  createdAt   TIMESTAMPTZ
+  id         BIGINT PK                    -- synthetic hash ID (CSV) or OSM node ID
+  name       TEXT NOT NULL
+  type       TEXT NOT NULL                -- GYM / YOGA / CLUB
+  city       TEXT NOT NULL DEFAULT ''
+  region     TEXT NOT NULL                -- Delhi_NCR / Mumbai_NCR / Bengaluru / Bihar / Other_India
+  address    TEXT NOT NULL DEFAULT ''
+  pincode    TEXT
+  phone      TEXT NOT NULL DEFAULT ''
+  website    TEXT NOT NULL DEFAULT ''
+  ownerName  TEXT
+  source     TEXT NOT NULL DEFAULT 'osm' -- osm / Google Maps / Social Media / Business Directory / Public Records
+  verified   BOOLEAN NOT NULL DEFAULT false
+  latitude   REAL NOT NULL
+  longitude  REAL NOT NULL
+  seededAt   TIMESTAMPTZ DEFAULT now()
+  updatedAt  TIMESTAMPTZ DEFAULT now()
+
+  UNIQUE (name, latitude, longitude)      -- deduplication key for upserts
+  INDEX  (latitude, longitude)
+  INDEX  (region)
+  INDEX  (type)
+  INDEX  (pincode)
 ```
+
+**Total records**: 11,044 (1,044 from OSM seeder + 10,000 from CSV import)
 
 ---
 
@@ -271,7 +310,68 @@ The API is designed contract-first using OpenAPI 3.0 (`lib/api-spec/openapi.yaml
 - **`lib/api-zod/`**: Zod validation schemas for request/response types
 - **`lib/api-client-react/`**: TanStack Query hooks (`useGetFacilities`, `useReserveBooking`, etc.)
 
-### 6.2 Key API Patterns
+After any OpenAPI spec change, run:
+```bash
+pnpm --filter @workspace/api-spec run codegen  # regenerates schemas + hooks
+pnpm run typecheck:libs                         # rebuilds composite lib declarations
+```
+
+### 6.2 Key API Endpoints
+
+#### Auth
+| Method | Path | Body / Params | Description |
+|---|---|---|---|
+| POST | `/api/auth/otp/request` | `{ phone }` | Request mock OTP |
+| POST | `/api/auth/otp/verify` | `{ phone, otp, lat?, lon? }` | Verify OTP, create session, update login location |
+| POST | `/api/auth/logout` | — | Clear session |
+| GET | `/api/me` | — | Current user |
+
+#### Facilities (public)
+| Method | Path | Params | Description |
+|---|---|---|---|
+| GET | `/api/facilities/search` | `lat, lon, radiusKm, type` | Haversine radius search |
+| GET | `/api/facilities/featured` | — | Curated listings |
+| GET | `/api/facilities/:id` | — | Full detail |
+
+#### OSM Facility Discovery
+| Method | Path | Params | Description |
+|---|---|---|---|
+| GET | `/api/osm/facilities` | `pincode?, city?, type, limit, offset` | Query local facility DB |
+| GET | `/api/osm/facilities/nearby` | `lat, lon, radius, type, limit` | Haversine radius from coordinates |
+| GET | `/api/osm/cities` | — | All distinct cities with facility count (sorted by count) |
+| GET | `/api/osm/stats` | — | Breakdown by region × type |
+| POST | `/api/sync-data` | — | Trigger live OSM sync (ADMIN) |
+| POST | `/api/facility/update-owner` | `{ facilityId, ownerPhone }` | Assign owner to OSM facility |
+| POST | `/api/facility/mark-verified` | `{ facilityId }` | Mark OSM facility as verified |
+
+#### Bookings
+| Method | Path | Body | Description |
+|---|---|---|---|
+| POST | `/api/bookings/reserve` | `{ slotId }` | Atomic booking (row-lock) |
+| GET | `/api/bookings` | — | User's booking list |
+| GET | `/api/bookings/summary` | — | Stats (upcoming, attended, credits) |
+| GET | `/api/bookings/:id` | — | Detail + rotating TOTP QR |
+| POST | `/api/bookings/:id/cancel` | — | Cancel + refund |
+
+#### Admin / Control Tower
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/admin-panel/users` | User registry with `lastLoginAt`, `lastLoginLat`, `lastLoginLon` |
+| GET | `/api/admin-panel/overview` | Platform KPIs |
+| POST | `/api/admin-panel/users/:id/reset-device` | Remove device lock |
+| POST | `/api/admin-panel/users/:id/change-role` | Change user role |
+
+#### Marketing
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/leads` | Lead list with filters |
+| POST | `/api/leads` | Create lead |
+| POST | `/api/leads/:id/invite` | Send invite email |
+| GET | `/api/wallet/referrals` | Referral chain |
+| POST | `/api/discover/promo-email` | Single promo email |
+| POST | `/api/discover/promo-bulk-email` | Bulk promo email (max 50) |
+
+### 6.3 Key API Patterns
 
 **Atomic Booking** (row-lock pattern):
 ```
@@ -308,13 +408,13 @@ code = (parseInt(hmac[0:6], 16) % 1,000,000).padStart(6, "0")
 
 Partner desk validates codes for windows `counter-1`, `counter`, `counter+1` (±90s grace).
 
-### 6.3 Error Handling
+### 6.4 Error Handling
 
 All route handlers are wrapped in `try/catch`. Errors return:
 ```json
 { "error": "Human-readable message" }
 ```
-with appropriate HTTP status codes (400 for validation, 401 for auth, 403 for role, 404 for not found, 500 for server errors).
+with appropriate HTTP status codes (400 validation, 401 auth, 403 role, 404 not found, 500 server error).
 
 ---
 
@@ -323,9 +423,9 @@ with appropriate HTTP status codes (400 for validation, 401 for auth, 403 for ro
 ### 7.1 Page Architecture
 
 #### User Module (Sky Blue)
-- **`/` (Home)**: Leaflet map with GYM/YOGA/CLUB filter. Facilities fetched from `/api/facilities/search?lat&lon&radiusKm`. Default center: Bengaluru (12.9716, 77.5946). Geolocation used if permitted. Facility cards show distance, type, credit cost, rating.
+- **`/` (Home)**: Leaflet map with GYM/YOGA/CLUB filter. Facilities fetched from `/api/facilities/search?lat&lon&radiusKm`. Default center: Bengaluru (12.9716, 77.5946). Geolocation used if permitted. Full-width 3-column grid layout; map is a full-screen toggle overlay.
 - **`/facility/:id`**: Full detail view — gallery, amenities, available slots with booking CTA. Credit deduction previewed before confirming.
-- **`/wallet`**: Balance display (purchased + bonus). Top-up flow (INR → credits). Full ledger history.
+- **`/wallet`**: Balance display (purchased + bonus). Top-up flow (INR → credits at ₹10 = 1 credit). Full ledger history.
 - **`/bookings`**: List with status tabs (ALL/BOOKED/ATTENDED/CANCELLED). Summary stats (upcoming, attended, credits spent this month).
 - **`/bookings/:id`**: Detail with rotating QR code (refreshes every 30s), check-in instructions, and cancel button.
 
@@ -334,15 +434,22 @@ with appropriate HTTP status codes (400 for validation, 401 for auth, 403 for ro
 - **`/admin`** (Partner Hub): Facility management (CRUD), slot bulk-create wizard (7-day schedule generator), earnings dashboard, payout request flow, notification inbox.
 
 #### Control Tower (Gray/Dark — ADMIN only)
-- **`/admin-panel`**: Platform KPIs (total users, active bookings, revenue, top facilities). Financial report (credit pool, top-up volume, payout liability). Partner registry table (Name → Type → Mobile → Base Cost → City → Address). Facility drill-down card (per-slot stats: booked/attended/cancelled/earnings).
+- **`/admin-panel`**: Platform KPIs. Financial report. **Users tab** — registry with Name, Phone, Role, Balance, Bonus, Joined date, **Last Login** column (date/time + clickable GPS coordinates → Google Maps). Partner registry. Facility drill-down.
+
+**Last Login column**: Shows date/time of last login + `📍 lat, lon` clickable link opening Google Maps. Displays `—` for users who have never logged in since the feature was deployed.
 
 #### Marketing Hub (Yellow)
-- **`/marketing`**: Two tabs:
-  - **Lead Discovery**: Pincode-based OSM facility search → results with "Send Email" + "Add as Lead" per result + "Bulk Email" button. Email modal with owner name + email input. Bulk email modal with per-facility inputs + send status.
+- **`/marketing`**: Three tabs:
+  - **Lead Discovery**: Dual-mode facility search:
+    - **By pincode** (6-digit) → geocodes via Nominatim → queries local DB first (instant for known areas), falls back to live Overpass API
+    - **By city** (dropdown with 98 cities + facility count each) → instant DB query, up to 150 results
+    - Results show facility name, type badge, address, phone, website; "Send Email" + "Add as Lead" buttons per result; "Bulk Email" modal for batch outreach
+    - Data source badge: ⚡ FitBharat Database or 🌐 Live OpenStreetMap
   - **Promo Codes**: SEED_CODES table + create new code form.
+  - **Referrals**: Full referral chain view with referrer → new user, status, reward date.
 
 #### Public Pages
-- **`/login`**: Split-screen (FitBharat brand left, OTP form right). Phone input → OTP input → redirect.
+- **`/login`**: Split-screen (FitBharat brand left, OTP form right). Phone input → OTP input → redirect. Silently captures geolocation on mount; sends `lat`/`lon` with OTP verify request.
 - **`/partner-register`**: Public gym self-registration form. Triggers sales alert email on submit.
 
 ### 7.2 Component Library
@@ -374,9 +481,32 @@ Each module has a banner color, background color, border accent, and contextual 
 
 ---
 
-## 8. OSM Lead Discovery System
+## 8. Facility Discovery System
 
-### 8.1 Data Flow
+### 8.1 Data Sources
+
+| Source | Records | Method |
+|---|---|---|
+| OpenStreetMap (seeded) | 1,044 | Overpass API → `seedOsmLocations.ts` |
+| CSV import | 10,000 | `gym_yoga_club_10k_data_*.csv` → `importCsvFacilities.ts` |
+| **Total** | **11,044** | Spread across 98 cities, 5 regions |
+
+### 8.2 City Discovery Flow (new in v2.0)
+
+```
+User selects city from dropdown
+    │
+    ▼
+GET /api/osm/facilities?city=Mumbai&type=GYM&limit=150
+    │  (case-insensitive SQL match)
+    ▼
+Array of DiscoveredPlace[] — instant, no external API needed
+    │
+    ▼
+Badge: ⚡ FitBharat Database
+```
+
+### 8.3 Pincode Discovery Flow
 
 ```
 User enters pincode
@@ -389,30 +519,34 @@ Nominatim API → { lat, lon, city }
     │   → Haversine in PostgreSQL → sorted DiscoveredPlace[]
     │   → Badge: ⚡ FitBharat Database
     │
-    └─ Fallback: Overpass API (live OSM)
+    └─ Fallback: Overpass API (live OSM — only if DB returns 0 results)
         → Parse nodes/ways/relations
         → Badge: 🌐 Live OpenStreetMap
 ```
 
-### 8.2 OSM Data (seeded)
+### 8.4 Region Mapping (CSV import)
 
-| Region | Count |
+| City Examples | Region Tag |
 |---|---|
-| Delhi NCR | 228 |
-| Mumbai NCR | 167 |
-| Bengaluru | 574 |
-| **Total** | **969** |
+| Delhi, Noida, Gurgaon, Faridabad, Ghaziabad, Meerut | `Delhi_NCR` |
+| Mumbai, Navi Mumbai, Thane, Dombivli, Kalyan | `Mumbai_NCR` |
+| Bengaluru, Whitefield, Electronic City, Sarjapur | `Bengaluru` |
+| Patna, Muzaffarpur, Gaya, Bhagalpur, Purnia | `Bihar` |
+| All others (Lucknow, Varanasi, Kanpur, Agra, etc.) | `Other_India` |
 
-Types: GYM, YOGA, CLUB (mapped from OSM `leisure`, `sport`, `amenity` tags).
+### 8.5 Facility ID Strategy
 
-### 8.3 Promo Email System
+- **OSM-seeded records**: Use the OSM node/way ID (positive bigint, typically < 10 billion)
+- **CSV-imported records**: Synthetic ID = `abs(DJB2_hash(name|lat|lon)) + 5,000,000,000` — deterministic, collision-free across re-runs; upsert is keyed on `UNIQUE(name, latitude, longitude)`
+
+### 8.6 Promo Email System
 
 **Single send**: `POST /api/discover/promo-email`  
 **Bulk send**: `POST /api/discover/promo-bulk-email` (max 50 per request)
 
 Both require `requireAuth` middleware. Email subject: `"Boost your gym's reach with RKS Gym (FitBharat) 🚀 — {facilityName}"`.
 
-Email template (`sendPromoEmail` in `artifacts/api-server/src/lib/email.ts`):
+Email template:
 - Dark gradient header (RKS Global AI Consulting branding)
 - 3 benefit bullets: Increased Footfall, Seamless Management, AI-Driven Visibility
 - Highlighted facility address callout
@@ -428,10 +562,11 @@ Email template (`sendPromoEmail` in `artifacts/api-server/src/lib/email.ts`):
 | Event | Effect on Wallet |
 |---|---|
 | First login | +100 bonus credits |
-| Top-up ₹N | +N balance credits |
+| Top-up ₹N | +(N ÷ 10) balance credits (₹10 = 1 credit) |
 | Booking (N credits) | −N (bonus first, then balance) |
 | Cancellation | +N refund to balance (not bonus) |
-| Partner earning | 1 credit = ₹1 vendor receivable |
+| Referral signup | +10 credits to both referrer and new user |
+| Partner earning | 1 credit = ₹10 vendor receivable |
 
 ### 9.2 Payout Rules
 
@@ -468,7 +603,18 @@ Events:
 
 ---
 
-## 11. Security Design
+## 11. Background Jobs
+
+### Weekly OSM Sync (Cron)
+
+Registered at API server startup (`artifacts/api-server/src/services/dataSyncCron.ts`):
+- **Schedule**: Every Sunday at 20:30 UTC (`0 30 20 * * 0` in node-cron)
+- **Action**: Queries live Overpass API for fitness facilities in configured regions, upserts into `osm_locations`
+- **Log**: `INFO: OSM weekly sync complete` on success
+
+---
+
+## 12. Security Design
 
 | Concern | Mitigation |
 |---|---|
@@ -482,10 +628,11 @@ Events:
 | Input validation | Zod schemas on all request bodies; 400 on parse failure |
 | Unhandled rejections | All route handlers wrapped in `try/catch`; 500 + structured log |
 | Email header injection | Nodemailer handles sanitisation; `to`/`from` are validated |
+| Geolocation privacy | `lat`/`lon` are optional — login succeeds even if user denies permission |
 
 ---
 
-## 12. Known Limitations (Phase 1)
+## 13. Known Limitations (Phase 1)
 
 | Limitation | Note |
 |---|---|
@@ -496,19 +643,21 @@ Events:
 | Single-region DB | No read replicas; single PostgreSQL instance |
 | QR scanner CPU | `requestAnimationFrame` + `jsQR` on mobile — may be heavy on older devices |
 | Map default | Home map defaults to Bengaluru if geolocation is denied |
-| OSM email data | OSM locations rarely include email — marketing team must enter emails manually |
+| OSM email data | OSM/CSV locations rarely include email — marketing team must enter emails manually |
+| Pincode accuracy | CSV pincodes are synthetic (test data) — real pincodes require field verification |
 
 ---
 
-## 13. Development Workflow
+## 14. Development Workflow
 
 ### Adding a New API Route
 
 1. Add the endpoint to `lib/api-spec/openapi.yaml`
 2. Run `pnpm --filter @workspace/api-spec run codegen` to generate Zod schemas + React Query hooks
-3. Implement the route in `artifacts/api-server/src/routes/<feature>.ts`
-4. Register it in `artifacts/api-server/src/routes/index.ts`
-5. Use the generated hook in the frontend component
+3. Run `pnpm run typecheck:libs` to rebuild composite lib declarations
+4. Implement the route in `artifacts/api-server/src/routes/<feature>.ts`
+5. Register it in `artifacts/api-server/src/routes/index.ts`
+6. Use the generated hook in the frontend component
 
 ### Adding a New DB Table
 
@@ -516,6 +665,19 @@ Events:
 2. Export it from `lib/db/src/schema/index.ts`
 3. Run `pnpm --filter @workspace/db run push` to apply to the database
 4. Update `lib/db/src/index.ts` to export the new table constant
+5. Run `pnpm run typecheck:libs` to rebuild
+
+### Adding Columns to an Existing Table
+
+```bash
+# 1. Edit lib/db/src/schema/<table>.ts
+# 2. Push the change (adds columns without dropping data)
+pnpm --filter @workspace/db run push
+# 3. Rebuild libs
+pnpm run typecheck:libs
+# 4. Full typecheck
+pnpm run typecheck
+```
 
 ### Typecheck All
 
@@ -523,37 +685,45 @@ Events:
 pnpm run typecheck
 ```
 
-All four workspace packages (`api-server`, `fitbharat`, `mockup-sandbox`, `scripts`) must pass with zero errors.
+All workspace packages (`api-server`, `fitbharat`, `mockup-sandbox`, `scripts`) must pass with zero errors.
 
 ---
 
-## 14. File Reference
+## 15. File Reference
 
 | File | Purpose |
 |---|---|
-| `artifacts/api-server/src/index.ts` | App entry — Express setup, session, Pino logger |
+| `artifacts/api-server/src/index.ts` | App entry — Express setup, session, Pino logger, cron registration |
 | `artifacts/api-server/src/routes/index.ts` | Route registration |
-| `artifacts/api-server/src/routes/auth.ts` | OTP login, session management |
+| `artifacts/api-server/src/routes/auth.ts` | OTP login, session management, login location save |
 | `artifacts/api-server/src/routes/bookings.ts` | Reservation, listing, cancel, checkin code |
 | `artifacts/api-server/src/routes/facilities.ts` | Public facility search + detail |
 | `artifacts/api-server/src/routes/admin.ts` | Partner facility/slot/earnings/payout/notification CRUD |
 | `artifacts/api-server/src/routes/adminPanel.ts` | Super admin platform stats + registry |
-| `artifacts/api-server/src/routes/controlTower.ts` | Admin analytics drill-down |
+| `artifacts/api-server/src/routes/controlTower.ts` | Admin analytics drill-down; user registry with login location |
 | `artifacts/api-server/src/routes/discover.ts` | OSM near search + promo email endpoints |
+| `artifacts/api-server/src/routes/osmSync.ts` | OSM facilities, cities, stats, sync, owner assignment |
 | `artifacts/api-server/src/routes/leads.ts` | Lead CRM + invite email |
+| `artifacts/api-server/src/services/dataSyncCron.ts` | Weekly OSM sync cron job |
 | `artifacts/api-server/src/lib/email.ts` | Email templates: invite, sales alert, promo |
 | `artifacts/api-server/src/lib/notify.ts` | In-app notification helpers |
 | `artifacts/api-server/src/middlewares/session.ts` | `requireAuth`, `requireRole` middleware |
 | `artifacts/fitbharat/src/components/layout.tsx` | Global layout: banner, navbar, mobile nav |
 | `artifacts/fitbharat/src/lib/modules.ts` | Module color + label + hint definitions |
-| `artifacts/fitbharat/src/pages/home.tsx` | Map discovery |
+| `artifacts/fitbharat/src/pages/home.tsx` | Map discovery (full-width 3-col grid, map overlay) |
+| `artifacts/fitbharat/src/pages/login.tsx` | OTP login with silent geolocation capture |
 | `artifacts/fitbharat/src/pages/admin.tsx` | Partner Hub |
-| `artifacts/fitbharat/src/pages/admin-panel.tsx` | Control Tower |
-| `artifacts/fitbharat/src/pages/marketing.tsx` | Marketing Hub |
+| `artifacts/fitbharat/src/pages/admin-panel.tsx` | Control Tower — with Last Login location column |
+| `artifacts/fitbharat/src/pages/marketing.tsx` | Marketing Hub — pincode + city discovery |
 | `artifacts/fitbharat/src/pages/partner-desk.tsx` | QR check-in desk |
-| `lib/db/src/schema/` | All Drizzle table definitions |
-| `lib/api-spec/openapi.yaml` | API contract (source of truth) |
+| `lib/db/src/schema/users.ts` | Users table with lastLoginAt/Lat/Lon columns |
+| `lib/db/src/schema/osmLocations.ts` | OSM locations table schema |
+| `lib/api-spec/openapi.yaml` | API contract (source of truth) — OtpVerifyBody includes lat/lon |
 | `scripts/src/seedFitBharat.ts` | Sample data (users, facilities, bookings) |
-| `scripts/src/seedOsmLocations.ts` | 969 OSM locations across 3 cities |
+| `scripts/src/seedOsmLocations.ts` | 1,044 OSM locations across 4 regions |
+| `scripts/src/importCsvFacilities.ts` | 10,000-record CSV importer (idempotent, hash-based IDs) |
+| `scripts/src/enrichPincodes.ts` | Nominatim pincode enrichment for OSM records |
+| `scripts/src/syncOsmData.ts` | Live Overpass OSM sync |
+| `attached_assets/gym_yoga_club_10k_data_*.csv` | Source facility CSV (10,000 records, 98 cities) |
 | `docs/DEPLOYMENT.md` | Deployment guide |
 | `docs/DESIGN.md` | This document |

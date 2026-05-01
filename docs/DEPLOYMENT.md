@@ -2,7 +2,7 @@
 
 **Product**: FitBharat — Credit-based fitness aggregator MVP  
 **Company**: RKS Global AI Consulting Pvt Ltd  
-**Version**: 1.2 — Phase 1 Pilot (Referral System + Device Lock)  
+**Version**: 1.3 — Phase 1 Pilot (Location Tracking + 11K Facility Database)  
 **Last Updated**: May 2026
 
 ---
@@ -78,15 +78,21 @@ pnpm --filter @workspace/db run push
 # Seed sample data (facilities, slots, users, wallets)
 pnpm --filter @workspace/scripts exec tsx src/seedFitBharat.ts
 
-# Seed OSM location data (Delhi NCR, Mumbai, Bengaluru — 969 locations)
+# Seed OSM location data (Delhi NCR, Mumbai, Bengaluru, Bihar — 1,044 locations)
 pnpm --filter @workspace/scripts run seed:osm
+
+# Import CSV facility database (10,000 records across 98 cities)
+pnpm --filter @workspace/scripts run import:csv
+
+# (Optional) Enrich pincodes from Nominatim for OSM records
+pnpm --filter @workspace/scripts run enrich:pincodes
 ```
 
 ### Schema Tables
 
 | Table | Description |
 |---|---|
-| `users` | Phone-based accounts — role: USER / PARTNER / ADMIN / MARKETING; `isSuperAdmin` flag; `device_id` (1-per-device lock); `referral_code` (8-char); `referred_by_id` |
+| `users` | Phone-based accounts — role: USER / PARTNER / ADMIN / MARKETING; `isSuperAdmin` flag; `device_id` (1-per-device lock); `referral_code` (8-char); `referred_by_id`; `lastLoginAt`, `lastLoginLat`, `lastLoginLon` (geolocation on login) |
 | `wallets` | Per-user credit balance + bonus balance |
 | `credit_ledger` | Immutable log of TOPUP / BOOKING / REFUND / BONUS / REFERRAL_BONUS events |
 | `facilities` | Gym/yoga/club listings with ownerId, geo coords, amenities |
@@ -95,7 +101,7 @@ pnpm --filter @workspace/scripts run seed:osm
 | `sessions` | Server-side cookie session store |
 | `payouts` | Partner payout requests with status PENDING / PAID |
 | `notifications` | In-app partner event inbox |
-| `osm_locations` | Pre-seeded OpenStreetMap fitness locations for 3-city pincode discovery |
+| `osm_locations` | 11,044 fitness locations across 5 regions (Delhi NCR, Mumbai NCR, Bengaluru, Bihar, Other India) — seeded from OSM + CSV import |
 | `leads` | Marketing-tracked gym prospects with contact info and invite status |
 | `referrals` | Referral chain: referrer_id → new_user_id, reward_status PENDING / AWARDED / FAILED |
 
@@ -107,6 +113,9 @@ pnpm --filter @workspace/db run push
 
 # After modifying lib/api-spec/openapi.yaml
 pnpm --filter @workspace/api-spec run codegen
+
+# After any lib schema or codegen change, rebuild composite libs
+pnpm run typecheck:libs
 ```
 
 ---
@@ -151,13 +160,16 @@ pnpm --filter @workspace/fitbharat run build
 - [ ] Verify `SESSION_SECRET` is set in Secrets (check server logs for the warning if not)
 - [ ] Test login with a real phone number (OTP is mock `123456` in all environments currently)
 - [ ] Run DB push if schema changed since last deploy: `pnpm --filter @workspace/db run push`
+- [ ] Import CSV facility data if `osm_locations` is empty: `pnpm --filter @workspace/scripts run import:csv`
 - [ ] Test `/api/healthz` returns `{ ok: true }`
 - [ ] Verify the map loads on the home page (Leaflet + Nominatim)
 - [ ] Test a booking end-to-end: discover → book → check-in QR
 - [ ] Confirm email sending works if SMTP is configured (check `/api/discover/promo-email`)
 - [ ] Test referral flow: get a user's referral code from `/api/wallet/referrals`, register a new user with `?ref=<code>`, verify +10 credits on both accounts
 - [ ] Test device lock: attempt to login to an existing account from a different `deviceId`, confirm 403 error
+- [ ] Confirm Marketing Hub → Lead Discovery → City dropdown loads 98 cities from database
 - [ ] Confirm Marketing Hub → Referrals sub-tab shows live referral chain
+- [ ] Confirm Admin Control Tower → Users tab shows Last Login column with date/time and coordinates
 - [ ] Confirm Admin Control Tower → Overview → Reference Points shows correct counts
 - [ ] Run unit tests: `pnpm --filter @workspace/api-server run test` (should show 40 passed)
 
@@ -175,6 +187,8 @@ pnpm --filter @workspace/fitbharat run build
 | `/partner` | QR desk for check-in (PARTNER / ADMIN) |
 | `/partner-register` | Public partner self-registration |
 | `/api/healthz` | API health check |
+| `/api/osm/stats` | Facility database breakdown by region and type |
+| `/api/osm/cities` | All distinct cities with facility count |
 
 ---
 
@@ -207,7 +221,8 @@ Database rollback (if schema changed): reapply the previous schema manually via 
 - **Workflow logs**: visible in the Replit workflow panel — structured JSON logs via Pino
 - **Production logs**: accessible via the deployment logs panel after publishing
 - **Log levels**: INFO (normal), WARN (SMTP not configured, etc.), ERROR (exceptions)
-- **Unhandled exceptions**: all API route handlers now have try/catch; errors return 500 with a structured JSON body and log the full error stack
+- **Unhandled exceptions**: all API route handlers have try/catch; errors return 500 with a structured JSON body and log the full error stack
+- **Weekly OSM sync**: cron job runs every Sunday at 20:30 UTC — logs `INFO: OSM weekly sync complete` on success
 
 ---
 
@@ -238,3 +253,18 @@ Supported email types:
 - All write API endpoints require an active session (`requireAuth` middleware).
 - Role-based access: `ADMIN` and `MARKETING` routes enforce role checks; super admin bypasses all role guards.
 - CORS is not explicitly configured — the Replit proxy handles this at the edge.
+- Login location (`lat`/`lon`) is optional — if the user denies browser geolocation permission, login still succeeds; only `lastLoginAt` is updated, coordinates remain null.
+
+---
+
+## 12. Utility Scripts Reference
+
+| Script | Command | Description |
+|---|---|---|
+| Seed sample data | `pnpm --filter @workspace/scripts exec tsx src/seedFitBharat.ts` | Users, facilities, slots, bookings, wallets |
+| Seed OSM locations | `pnpm --filter @workspace/scripts run seed:osm` | 1,044 locations from OpenStreetMap for 4 regions |
+| Import CSV facilities | `pnpm --filter @workspace/scripts run import:csv` | 10,000-record CSV → `osm_locations` (idempotent upsert) |
+| Enrich pincodes | `pnpm --filter @workspace/scripts run enrich:pincodes` | Nominatim reverse-geocode for OSM records missing pincode |
+| Sync OSM data | `pnpm --filter @workspace/scripts run sync:osm` | Live Overpass query to refresh OSM data |
+| Typecheck all | `pnpm run typecheck` | Full workspace typecheck (libs + all packages) |
+| Run unit tests | `pnpm --filter @workspace/api-server run test` | 40 Vitest tests for credit engine |
