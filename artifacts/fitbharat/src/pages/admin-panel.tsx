@@ -343,6 +343,30 @@ function UserRegistryTab({ isSuperAdmin }: { isSuperAdmin: boolean }) {
     onError: (e: Error) => setBalanceError(e.message),
   });
 
+  const resetBalance = useMutation({
+    mutationFn: async ({ id, note }: { id: string; note?: string }) => {
+      const r = await fetch(`${BASE()}api/admin-panel/users/${id}/reset-balance`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ note }),
+        credentials: "include",
+      });
+      if (!r.ok) {
+        const err = await r.json().catch(() => ({ error: "Failed" }));
+        throw new Error((err as { error?: string }).error ?? "Failed");
+      }
+      return r.json();
+    },
+    onSuccess: () => {
+      setBalanceAction(null);
+      setBalanceAmount("");
+      setBalanceNote("");
+      setBalanceError("");
+      qc.invalidateQueries({ queryKey: ["admin-users"] });
+    },
+    onError: (e: Error) => setBalanceError(e.message),
+  });
+
   const submitBalance = (userId: string) => {
     const n = parseInt(balanceAmount, 10);
     if (!balanceAmount || isNaN(n) || n <= 0) {
@@ -534,15 +558,29 @@ function UserRegistryTab({ isSuperAdmin }: { isSuperAdmin: boolean }) {
                               className="border border-gray-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-gray-500"
                             />
                           </div>
-                          <div className="flex items-end gap-2">
+                          <div className="flex items-end gap-2 flex-wrap">
                             <button
-                              disabled={adjustBalance.isPending}
+                              disabled={adjustBalance.isPending || resetBalance.isPending}
                               onClick={() => submitBalance(u.id)}
                               className="flex items-center gap-1 px-3 py-1.5 bg-gray-800 text-white text-xs rounded font-medium hover:bg-gray-700 disabled:opacity-50"
                             >
                               <Check className="w-3 h-3" />
                               {adjustBalance.isPending ? "Saving…" : "Apply"}
                             </button>
+                            {(u.balance ?? 0) > 0 && (
+                              <button
+                                disabled={adjustBalance.isPending || resetBalance.isPending}
+                                onClick={() => {
+                                  if (window.confirm(`Reset ENTIRE balance of ${(u.balance ?? 0).toLocaleString("en-IN")} Cr to zero for ${u.fullName}? This cannot be undone.`)) {
+                                    resetBalance.mutate({ id: u.id, note: balanceNote || "Admin: balance reset to zero" });
+                                  }
+                                }}
+                                className="flex items-center gap-1 px-3 py-1.5 bg-red-600 text-white text-xs rounded font-medium hover:bg-red-700 disabled:opacity-50"
+                              >
+                                <RotateCcw className="w-3 h-3" />
+                                {resetBalance.isPending ? "Resetting…" : "Reset to Zero"}
+                              </button>
+                            )}
                             <button
                               onClick={() => { setBalanceAction(null); setBalanceError(""); setBalanceAmount(""); }}
                               className="flex items-center gap-1 px-2 py-1.5 text-xs text-muted-foreground hover:text-destructive"

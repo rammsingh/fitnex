@@ -150,6 +150,67 @@ router.post(
   },
 );
 
+// ── Reset a user's wallet balance to zero (Super Admin only) ───────────────
+router.post(
+  "/admin-panel/users/:id/reset-balance",
+  requireAuth,
+  requireSuperAdmin,
+  async (req, res): Promise<void> => {
+    const userId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    const { note } = req.body as { note?: string };
+
+    try {
+      const [target] = await db
+        .select({ id: usersTable.id })
+        .from(usersTable)
+        .where(eq(usersTable.id, userId));
+
+      if (!target) {
+        res.status(404).json({ error: "User not found" });
+        return;
+      }
+
+      await db.transaction(async (tx) => {
+        await tx
+          .insert(walletsTable)
+          .values({ userId, balance: 0, bonusBalance: 0 })
+          .onConflictDoNothing();
+
+        const [before] = await tx
+          .select({ balance: walletsTable.balance })
+          .from(walletsTable)
+          .where(eq(walletsTable.userId, userId));
+
+        const currentBalance = before?.balance ?? 0;
+        if (currentBalance === 0) return;
+
+        await tx
+          .update(walletsTable)
+          .set({ balance: 0 })
+          .where(eq(walletsTable.userId, userId));
+
+        await tx.insert(creditLedgerTable).values({
+          userId,
+          type: "REFUND",
+          amount: -currentBalance,
+          balanceAfter: 0,
+          description: note ?? "Admin: balance reset to zero",
+        });
+      });
+
+      const [wallet] = await db
+        .select({ balance: walletsTable.balance, bonusBalance: walletsTable.bonusBalance })
+        .from(walletsTable)
+        .where(eq(walletsTable.userId, userId));
+
+      res.json({ ok: true, userId, balance: wallet?.balance ?? 0, bonusBalance: wallet?.bonusBalance ?? 0 });
+    } catch (err) {
+      req.log.error(err, "Failed to reset user balance");
+      res.status(500).json({ error: "Failed to reset balance" });
+    }
+  },
+);
+
 // ── Facility Registry (Admin+) ─────────────────────────────────────────────
 router.get(
   "/admin-panel/facilities-registry",
