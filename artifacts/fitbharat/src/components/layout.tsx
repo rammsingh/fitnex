@@ -313,6 +313,15 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         {children}
       </main>
 
+      {/* ── Powered By footer ── */}
+      <footer className="hidden md:flex items-center justify-center gap-2.5 py-2 border-t text-[11px] text-muted-foreground bg-background/80 backdrop-blur-sm">
+        <span className="opacity-60">Powered by</span>
+        <img src="/rks-logo.png" alt="RKS Global" className="h-5 w-5 object-contain opacity-80" />
+        <span className="font-semibold text-foreground/70">RKS Global AI Consulting Pvt. Ltd.</span>
+        <span className="opacity-40">·</span>
+        <span className="opacity-60">Greater Noida, Uttar Pradesh</span>
+      </footer>
+
       {/* ── Mobile bottom nav — role-filtered ── */}
       <nav
         className="md:hidden sticky bottom-0 z-50 border-t-2 pb-safe"

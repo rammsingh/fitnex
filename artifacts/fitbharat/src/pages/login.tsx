@@ -256,6 +256,16 @@ export default function Login() {
               )}
             </CardContent>
           </Card>
+
+          {/* Powered By */}
+          <div className="flex items-center justify-center gap-2 pt-4 text-[11px] text-muted-foreground">
+            <span className="opacity-60">Powered by</span>
+            <img src="/rks-logo.png" alt="RKS Global" className="h-4 w-4 object-contain opacity-70" />
+            <span className="font-semibold text-foreground/60">RKS Global AI Consulting Pvt. Ltd.</span>
+          </div>
+          <div className="text-center text-[10px] text-muted-foreground opacity-50 -mt-1">
+            Greater Noida, Uttar Pradesh
+          </div>
         </div>
       </div>
     </div>
