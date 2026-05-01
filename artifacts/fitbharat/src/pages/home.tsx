@@ -202,11 +202,11 @@ export default function Home() {
           {featured && featured.length > 0 && !filterType && (
             <div className="space-y-3">
               <h2 className="text-sm font-bold text-muted-foreground uppercase tracking-wider">Featured near you</h2>
-              <div className="flex gap-4 overflow-x-auto pb-2 snap-x snap-mandatory no-scrollbar">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {featured.map(facility => (
                   <Link key={facility.id} href={`/facility/${facility.id}`}>
-                    <Card className="min-w-[280px] md:min-w-[320px] cursor-pointer hover:border-primary/50 transition-colors snap-start">
-                      <div className="h-32 bg-muted relative rounded-t-xl overflow-hidden">
+                    <Card className="overflow-hidden cursor-pointer hover:border-primary/50 hover:shadow-md transition-all">
+                      <div className="h-40 bg-muted relative overflow-hidden">
                         <img
                           src={facility.imageUrl || `${import.meta.env.BASE_URL}default-gym.png`}
                           alt={facility.name}
@@ -223,7 +223,7 @@ export default function Home() {
                       <CardContent className="p-3">
                         <div className="flex justify-between items-start mb-1">
                           <h3 className="font-bold truncate">{facility.name}</h3>
-                          <div className="flex items-center text-sm font-medium">
+                          <div className="flex items-center text-sm font-medium shrink-0 ml-2">
                             <Star className="w-3 h-3 text-yellow-500 fill-yellow-500 mr-1" />
                             {facility.rating}
                           </div>
