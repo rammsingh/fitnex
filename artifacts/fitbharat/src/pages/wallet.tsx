@@ -9,6 +9,7 @@ import { Wallet as WalletIcon, Plus, ArrowUpRight, ArrowDownRight, Gift, Loader2
 import { format, parseISO } from "date-fns";
 
 const PRESET_AMOUNTS = [100, 250, 500, 1000];
+const MAX_TOPUP_INR = 40_000;
 
 export default function WalletPage() {
   const { toast } = useToast();
@@ -21,7 +22,9 @@ export default function WalletPage() {
   const topup = useTopupWallet();
 
   const handleTopup = (amount: number) => {
-    if (amount < 10) return;
+    if (amount <= 0 || isNaN(amount)) return;
+    if (amount < 10) { toast({ title: "Minimum ₹10", description: "Please enter at least ₹10 to top up.", variant: "destructive" }); return; }
+    if (amount > MAX_TOPUP_INR) { toast({ title: "Maximum ₹40,000", description: "Top-up is limited to ₹40,000 per transaction.", variant: "destructive" }); return; }
     const credits = Math.floor(amount / 10);
     topup.mutate({ data: { amountInr: amount } }, {
       onSuccess: () => {
@@ -157,26 +160,42 @@ export default function WalletPage() {
                   <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">₹</span>
                   <Input 
                     type="number" 
-                    placeholder="Min ₹10" 
+                    placeholder="Min ₹10 · Max ₹40,000"
+                    min={10}
+                    max={MAX_TOPUP_INR}
                     value={customAmount}
-                    onChange={(e) => setCustomAmount(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val === "" || Number(val) >= 0) setCustomAmount(val);
+                    }}
                     className="pl-8 font-bold"
                   />
                 </div>
                 <Button 
                   onClick={() => handleTopup(Number(customAmount))}
-                  disabled={!customAmount || Number(customAmount) < 10 || topup.isPending}
+                  disabled={
+                    !customAmount ||
+                    Number(customAmount) < 10 ||
+                    Number(customAmount) > MAX_TOPUP_INR ||
+                    Number(customAmount) <= 0 ||
+                    topup.isPending
+                  }
                   className="font-bold w-24"
                 >
                   {topup.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Add"}
                 </Button>
               </div>
-              {customAmount && Number(customAmount) >= 10 && (
+              {customAmount && Number(customAmount) > MAX_TOPUP_INR && (
+                <p className="text-xs text-center text-destructive font-medium">
+                  Maximum top-up is ₹40,000 per transaction
+                </p>
+              )}
+              {customAmount && Number(customAmount) >= 10 && Number(customAmount) <= MAX_TOPUP_INR && (
                 <p className="text-xs text-center text-primary font-medium">
                   ₹{customAmount} = {Math.floor(Number(customAmount) / 10)} Bharat Credits
                 </p>
               )}
-              <p className="text-xs text-muted-foreground text-center">₹10 = 1 Bharat Credit</p>
+              <p className="text-xs text-muted-foreground text-center">₹10 = 1 Bharat Credit · Max ₹40,000 per top-up</p>
             </CardContent>
           </Card>
         </div>

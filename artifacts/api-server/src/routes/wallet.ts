@@ -38,8 +38,16 @@ router.post("/wallet/topup", requireAuth, async (req, res): Promise<void> => {
   const amountInr = parsed.data.amountInr;
   const credits = Math.floor(amountInr / 10); // ₹10 = 1 Bharat Credit
 
+  if (amountInr < 0) {
+    res.status(400).json({ error: "Amount cannot be negative" });
+    return;
+  }
   if (credits < 1) {
     res.status(400).json({ error: "Minimum top-up is ₹10 (= 1 Credit)" });
+    return;
+  }
+  if (amountInr > 40_000) {
+    res.status(400).json({ error: "Maximum top-up is ₹40,000 per transaction" });
     return;
   }
 
