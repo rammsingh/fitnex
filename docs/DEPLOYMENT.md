@@ -2,7 +2,7 @@
 
 **Product**: FitBharat — Credit-based fitness aggregator MVP  
 **Company**: RKS Global AI Consulting Pvt Ltd  
-**Version**: 1.0 — Phase 1 Pilot  
+**Version**: 1.2 — Phase 1 Pilot (Referral System + Device Lock)  
 **Last Updated**: May 2026
 
 ---
@@ -86,9 +86,9 @@ pnpm --filter @workspace/scripts run seed:osm
 
 | Table | Description |
 |---|---|
-| `users` | Phone-based accounts — role: USER / PARTNER / ADMIN / MARKETING; `isSuperAdmin` flag |
+| `users` | Phone-based accounts — role: USER / PARTNER / ADMIN / MARKETING; `isSuperAdmin` flag; `device_id` (1-per-device lock); `referral_code` (8-char); `referred_by_id` |
 | `wallets` | Per-user credit balance + bonus balance |
-| `credit_ledger` | Immutable log of TOPUP / BOOKING / REFUND / BONUS events |
+| `credit_ledger` | Immutable log of TOPUP / BOOKING / REFUND / BONUS / REFERRAL_BONUS events |
 | `facilities` | Gym/yoga/club listings with ownerId, geo coords, amenities |
 | `slots` | Bookable time windows per facility — capacity, credit cost, peak hour flag |
 | `bookings` | Reservations with atomic credit deduction — status: BOOKED / ATTENDED / CANCELLED |
@@ -97,6 +97,7 @@ pnpm --filter @workspace/scripts run seed:osm
 | `notifications` | In-app partner event inbox |
 | `osm_locations` | Pre-seeded OpenStreetMap fitness locations for 3-city pincode discovery |
 | `leads` | Marketing-tracked gym prospects with contact info and invite status |
+| `referrals` | Referral chain: referrer_id → new_user_id, reward_status PENDING / AWARDED / FAILED |
 
 ### Schema Changes
 
@@ -154,6 +155,11 @@ pnpm --filter @workspace/fitbharat run build
 - [ ] Verify the map loads on the home page (Leaflet + Nominatim)
 - [ ] Test a booking end-to-end: discover → book → check-in QR
 - [ ] Confirm email sending works if SMTP is configured (check `/api/discover/promo-email`)
+- [ ] Test referral flow: get a user's referral code from `/api/wallet/referrals`, register a new user with `?ref=<code>`, verify +10 credits on both accounts
+- [ ] Test device lock: attempt to login to an existing account from a different `deviceId`, confirm 403 error
+- [ ] Confirm Marketing Hub → Referrals sub-tab shows live referral chain
+- [ ] Confirm Admin Control Tower → Overview → Reference Points shows correct counts
+- [ ] Run unit tests: `pnpm --filter @workspace/api-server run test` (should show 40 passed)
 
 ---
 

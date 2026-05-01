@@ -1053,6 +1053,11 @@ function FinancialReportTab({ onNavigate }: { onNavigate: (tab: TabId) => void }
 
 function OverviewTab({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
   const { data, isLoading, isError } = usePlatformStats();
+  const { data: referrals } = useAdminGetReferrals();
+
+  const totalReferrals   = referrals?.length ?? 0;
+  const awardedReferrals = referrals?.filter((r) => r.rewardStatus === "AWARDED").length ?? 0;
+  const referralCredits  = awardedReferrals * 20;
 
   const unrealized = data ? data.creditsSold - data.creditsRealized : 0;
   const realizationPct =
@@ -1117,6 +1122,17 @@ function OverviewTab({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
         </div>
       </section>
 
+      <section className="space-y-4">
+        <h2 className="text-lg font-semibold flex items-center gap-2">
+          <UserCheck className="w-5 h-5" />Reference Points
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <StatCard icon={UserCheck}    label="Total Referrals"     value={totalReferrals}   sub="invite chain"           accent="#616161" />
+          <StatCard icon={UserCheck}    label="Rewards Awarded"     value={awardedReferrals} sub="both sides credited"    accent="#616161" />
+          <StatCard icon={Coins}        label="Credits Via Referral" value={`${referralCredits} Cr`} sub="₹10 per credit"  accent="#616161" />
+        </div>
+      </section>
+
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Phase 1 Pilot Checklist</h2>
         <Card className="border border-gray-400">
@@ -1130,6 +1146,7 @@ function OverviewTab({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
               { done: true,  label: "Partner earnings & payout dashboard" },
               { done: true,  label: "In-app partner notification inbox" },
               { done: true,  label: "RBAC with Super Admin & role assignment" },
+              { done: true,  label: "Referral program with device fingerprint fraud prevention" },
               { done: false, label: "Payment gateway integration (Razorpay / Cashfree)" },
               { done: false, label: "Real OTP via SMS (Twilio / MSG91)" },
             ].map((item, i) => (
@@ -1147,102 +1164,6 @@ function OverviewTab({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
   );
 }
 
-// ─── Referrals Tab ───────────────────────────────────────────────────────────
-
-function ReferralsTab() {
-  const { data, isLoading, isError } = useAdminGetReferrals();
-
-  if (isLoading) return <div className="text-center py-12 text-muted-foreground">Loading referrals…</div>;
-  if (isError)
-    return (
-      <div className="flex items-center gap-3 p-4 bg-destructive/10 text-destructive rounded-lg">
-        <AlertCircle className="w-5 h-5" />
-        <span>Failed to load referral data</span>
-      </div>
-    );
-
-  const statusColor: Record<string, string> = {
-    AWARDED: "bg-green-100 text-green-700",
-    PENDING: "bg-yellow-100 text-yellow-700",
-    FAILED:  "bg-red-100 text-red-700",
-  };
-
-  return (
-    <div className="space-y-4">
-      {/* Summary row */}
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-        <Card className="bg-gray-50 border-gray-200">
-          <CardContent className="pt-4">
-            <p className="text-xs text-muted-foreground uppercase tracking-wide">Total Referrals</p>
-            <p className="text-3xl font-bold mt-1">{data?.length ?? 0}</p>
-          </CardContent>
-        </Card>
-        <Card className="bg-gray-50 border-gray-200">
-          <CardContent className="pt-4">
-            <p className="text-xs text-muted-foreground uppercase tracking-wide">Awarded</p>
-            <p className="text-3xl font-bold mt-1 text-green-700">
-              {data?.filter((r) => r.rewardStatus === "AWARDED").length ?? 0}
-            </p>
-          </CardContent>
-        </Card>
-        <Card className="bg-gray-50 border-gray-200">
-          <CardContent className="pt-4">
-            <p className="text-xs text-muted-foreground uppercase tracking-wide">Credits Distributed</p>
-            <p className="text-3xl font-bold mt-1">
-              {(data?.filter((r) => r.rewardStatus === "AWARDED").length ?? 0) * 20}
-              <span className="text-sm font-normal text-muted-foreground ml-1">Cr</span>
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Referral table */}
-      {!data || data.length === 0 ? (
-        <div className="text-center py-16 bg-gray-50 rounded-lg">
-          <UserCheck className="w-10 h-10 text-gray-400 mx-auto mb-3" />
-          <p className="font-medium text-gray-700">No referrals yet</p>
-          <p className="text-sm text-muted-foreground mt-1">Referral activity will appear here once users start sharing their codes.</p>
-        </div>
-      ) : (
-        <div className="overflow-x-auto rounded-lg border border-gray-300">
-          <table className="w-full text-sm">
-            <thead className="bg-gray-100 text-gray-700 text-xs uppercase tracking-wide">
-              <tr>
-                <th className="px-4 py-2 text-left">Referrer</th>
-                <th className="px-4 py-2 text-left">New User</th>
-                <th className="px-4 py-2 text-left">Status</th>
-                <th className="px-4 py-2 text-left">Date</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-200">
-              {data.map((r) => (
-                <tr key={r.id} className="bg-white hover:bg-gray-50">
-                  <td className="px-4 py-2.5">
-                    <div className="font-medium">{r.referrerName}</div>
-                    <div className="text-xs font-mono text-muted-foreground">{r.referrerPhone}</div>
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <div className="font-medium">{r.newUserName}</div>
-                    <div className="text-xs font-mono text-muted-foreground">{r.newUserPhone}</div>
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${statusColor[r.rewardStatus] ?? "bg-gray-100 text-gray-700"}`}>
-                      {r.rewardStatus}
-                    </span>
-                  </td>
-                  <td className="px-4 py-2.5 text-xs text-muted-foreground">
-                    {new Date(r.createdAt).toLocaleDateString("en-IN", { year: "numeric", month: "short", day: "numeric" })}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
-  );
-}
-
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 const TABS = [
@@ -1251,7 +1172,6 @@ const TABS = [
   { id: "facilities",  label: "Partner Registry",   icon: Dumbbell    },
   { id: "analytics",   label: "Partner Analytics",  icon: Calendar    },
   { id: "finance",     label: "Financial Report",   icon: IndianRupee },
-  { id: "referrals",   label: "Referrals",          icon: UserCheck   },
 ] as const;
 
 type TabId = typeof TABS[number]["id"];
@@ -1309,7 +1229,6 @@ export default function AdminPanelPage() {
         {activeTab === "facilities" && <FacilityRegistryTab />}
         {activeTab === "analytics"  && <BookingAnalyticsTab />}
         {activeTab === "finance"    && <FinancialReportTab onNavigate={setActiveTab} />}
-        {activeTab === "referrals"  && <ReferralsTab />}
       </div>
     </div>
   );

@@ -16,22 +16,15 @@ import {
   SESSION_COOKIE,
 } from "../middlewares/session";
 
+import {
+  normalizePhone,
+  generateReferralCode,
+  MOCK_OTP,
+  WELCOME_BONUS,
+  REFERRAL_BONUS,
+} from "../utils/creditEngine";
+
 const router: IRouter = Router();
-
-const MOCK_OTP = "123456";
-
-function normalizePhone(input: string): string {
-  return input.replace(/\D+/g, "").slice(-10);
-}
-
-function generateReferralCode(): string {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let code = "";
-  for (let i = 0; i < 8; i++) {
-    code += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return code;
-}
 
 async function ensureUniqueReferralCode(): Promise<string> {
   for (let attempt = 0; attempt < 10; attempt++) {
@@ -141,31 +134,29 @@ router.post("/auth/otp/verify", async (req, res): Promise<void> => {
 
     // Welcome bonus wallet
     const { creditLedgerTable } = await import("@workspace/db");
-    await db.insert(walletsTable).values({ userId: user.id, balance: 0, bonusBalance: 100 });
+    await db.insert(walletsTable).values({ userId: user.id, balance: 0, bonusBalance: WELCOME_BONUS });
     await db.insert(creditLedgerTable).values({
       userId: user.id,
-      amount: 100,
+      amount: WELCOME_BONUS,
       type: "BONUS",
-      balanceAfter: 100,
+      balanceAfter: WELCOME_BONUS,
       description: "Welcome bonus",
     });
 
-    // Referral bonus: 10 credits to both new user and referrer
+    // Referral bonus: REFERRAL_BONUS credits to both new user and referrer
     if (referrerId) {
-      // Grant 10 credits bonus to new user (welcome bonus was already 100)
-      const REFERRAL_CREDITS = 10;
       const [newUserWallet] = await db
         .select()
         .from(walletsTable)
         .where(eq(walletsTable.userId, user.id));
-      const newBonus = (newUserWallet?.bonusBalance ?? 100) + REFERRAL_CREDITS;
+      const newBonus = (newUserWallet?.bonusBalance ?? 100) + REFERRAL_BONUS;
       await db
         .update(walletsTable)
         .set({ bonusBalance: newBonus })
         .where(eq(walletsTable.userId, user.id));
       await db.insert(creditLedgerTable).values({
         userId: user.id,
-        amount: REFERRAL_CREDITS,
+        amount: REFERRAL_BONUS,
         type: "REFERRAL_BONUS",
         balanceAfter: (newUserWallet?.balance ?? 0) + newBonus,
         description: `Referral bonus for joining via invite`,
@@ -177,14 +168,14 @@ router.post("/auth/otp/verify", async (req, res): Promise<void> => {
         .from(walletsTable)
         .where(eq(walletsTable.userId, referrerId));
       if (referrerWallet) {
-        const referrerNewBonus = referrerWallet.bonusBalance + 10;
+        const referrerNewBonus = referrerWallet.bonusBalance + REFERRAL_BONUS;
         await db
           .update(walletsTable)
           .set({ bonusBalance: referrerNewBonus })
           .where(eq(walletsTable.userId, referrerId));
         await db.insert(creditLedgerTable).values({
           userId: referrerId,
-          amount: 10,
+          amount: REFERRAL_BONUS,
           type: "REFERRAL_BONUS",
           balanceAfter: referrerWallet.balance + referrerNewBonus,
           description: `Referral bonus: ${fullName} joined using your code`,

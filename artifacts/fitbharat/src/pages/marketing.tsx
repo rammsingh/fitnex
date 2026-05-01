@@ -3,7 +3,7 @@ import {
   Copy, Check, Plus, Tag, Megaphone, Percent, Users, BarChart2,
   Mail, Building2, MapPin, Search, UserPlus, CheckCircle2, Loader2,
   Globe, Phone, Telescope, AlertCircle, ChevronDown, ChevronUp,
-  Send,
+  Send, UserCheck,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,7 @@ import {
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
-import { useGetLeads, useCreateLead, useInviteLead } from "@workspace/api-client-react";
+import { useGetLeads, useCreateLead, useInviteLead, useAdminGetReferrals } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getGetLeadsQueryKey } from "@workspace/api-client-react";
 
@@ -1133,8 +1133,108 @@ function PromoCodes() {
   );
 }
 
+/* ── Referrals Sub-tab ─────────────────────────────────────────────── */
+
+function ReferralsTab() {
+  const { data, isLoading, isError } = useAdminGetReferrals();
+
+  if (isLoading) return <div className="text-center py-12 text-muted-foreground">Loading referrals…</div>;
+  if (isError)
+    return (
+      <div className="flex items-center gap-3 p-4 bg-destructive/10 text-destructive rounded-lg">
+        <AlertCircle className="w-5 h-5" />
+        <span>Failed to load referral data</span>
+      </div>
+    );
+
+  const statusColor: Record<string, string> = {
+    AWARDED: "bg-green-100 text-green-700",
+    PENDING: "bg-yellow-100 text-yellow-700",
+    FAILED:  "bg-red-100 text-red-700",
+  };
+
+  const total     = data?.length ?? 0;
+  const awarded   = data?.filter((r) => r.rewardStatus === "AWARDED").length ?? 0;
+  const credits   = awarded * 20;
+
+  return (
+    <div className="space-y-4">
+      {/* Summary cards */}
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+        <Card className="bg-yellow-50 border-yellow-200">
+          <CardContent className="pt-4">
+            <p className="text-xs text-muted-foreground uppercase tracking-wide">Total Referrals</p>
+            <p className="text-3xl font-bold mt-1">{total}</p>
+          </CardContent>
+        </Card>
+        <Card className="bg-yellow-50 border-yellow-200">
+          <CardContent className="pt-4">
+            <p className="text-xs text-muted-foreground uppercase tracking-wide">Awarded</p>
+            <p className="text-3xl font-bold mt-1 text-green-700">{awarded}</p>
+          </CardContent>
+        </Card>
+        <Card className="bg-yellow-50 border-yellow-200">
+          <CardContent className="pt-4">
+            <p className="text-xs text-muted-foreground uppercase tracking-wide">Credits Distributed</p>
+            <p className="text-3xl font-bold mt-1">
+              {credits}
+              <span className="text-sm font-normal text-muted-foreground ml-1">Cr</span>
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Referral chain table */}
+      {!data || data.length === 0 ? (
+        <div className="text-center py-16 bg-yellow-50 rounded-lg border border-yellow-200">
+          <UserCheck className="w-10 h-10 text-yellow-400 mx-auto mb-3" />
+          <p className="font-medium text-gray-700">No referrals yet</p>
+          <p className="text-sm text-muted-foreground mt-1">
+            Referral activity will appear here once users start sharing their invite links.
+          </p>
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded-lg border border-yellow-200">
+          <table className="w-full text-sm">
+            <thead className="bg-yellow-100 text-yellow-900 text-xs uppercase tracking-wide">
+              <tr>
+                <th className="px-4 py-2 text-left">Referrer</th>
+                <th className="px-4 py-2 text-left">New User</th>
+                <th className="px-4 py-2 text-left">Status</th>
+                <th className="px-4 py-2 text-left">Date</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-yellow-100">
+              {data.map((r) => (
+                <tr key={r.id} className="bg-white hover:bg-yellow-50">
+                  <td className="px-4 py-2.5">
+                    <div className="font-medium">{r.referrerName}</div>
+                    <div className="text-xs font-mono text-muted-foreground">{r.referrerPhone}</div>
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <div className="font-medium">{r.newUserName}</div>
+                    <div className="text-xs font-mono text-muted-foreground">{r.newUserPhone}</div>
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${statusColor[r.rewardStatus] ?? "bg-gray-100 text-gray-700"}`}>
+                      {r.rewardStatus}
+                    </span>
+                  </td>
+                  <td className="px-4 py-2.5 text-xs text-muted-foreground">
+                    {new Date(r.createdAt).toLocaleDateString("en-IN", { year: "numeric", month: "short", day: "numeric" })}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ── Main Page ──────────────────────────────────────────────────────── */
-type MarketingTab = "promo" | "leads";
+type MarketingTab = "leads" | "promo" | "referrals";
 
 export default function MarketingPage() {
   const [tab, setTab] = useState<MarketingTab>("leads");
@@ -1149,11 +1249,12 @@ export default function MarketingPage() {
         <Badge variant="outline" className="text-xs border-yellow-500 text-yellow-800">Phase 1 Pilot</Badge>
       </div>
 
-      {/* Tabs */}
-      <div className="flex gap-1 bg-yellow-100 rounded-lg p-1 w-fit">
+      {/* Sub-tabs */}
+      <div className="flex gap-1 bg-yellow-100 rounded-lg p-1 w-fit flex-wrap">
         {([
-          { id: "leads", label: "Lead Discovery", icon: Building2 },
-          { id: "promo", label: "Promo Codes",    icon: Tag },
+          { id: "leads",     label: "Lead Discovery", icon: Building2  },
+          { id: "promo",     label: "Promo Codes",    icon: Tag        },
+          { id: "referrals", label: "Referrals",      icon: UserCheck  },
         ] as { id: MarketingTab; label: string; icon: React.ElementType }[]).map(({ id, label, icon: Icon }) => (
           <button
             key={id}
@@ -1170,7 +1271,9 @@ export default function MarketingPage() {
         ))}
       </div>
 
-      {tab === "leads" ? <LeadDiscovery /> : <PromoCodes />}
+      {tab === "leads"     && <LeadDiscovery />}
+      {tab === "promo"     && <PromoCodes />}
+      {tab === "referrals" && <ReferralsTab />}
     </div>
   );
 }

@@ -28,7 +28,7 @@
 - **Partners** — Zero chargebacks. Guaranteed credit settlement. Real-time analytics.
 - **RKS Global** — Revenue from credit spread + platform subscription.
 
-**Rate:** 1 INR = 1 Bharat Credit
+**Rate:** ₹10 = 1 Bharat Credit
 
 ---
 
@@ -50,6 +50,10 @@
 | Discover gyms via pincode (OSM) | — | — | ✓ | ✓ |
 | Lead tracking & invite emails | — | — | ✓ | ✓ |
 | Promo code management | — | — | ✓ | ✓ |
+| Referral analytics (full chain) | — | — | — | ✓ |
+| Referral overview stats | — | — | ✓ | — |
+| Share personal invite link | ✓ | — | — | — |
+| Device reset (fraud admin) | — | — | ✓ | — |
 
 **Role Assignment:** Set via Admin panel. Default role for new phone registrations: `USER`.  
 **Super Admin:** Phone `9654946353` — cannot be demoted.
@@ -94,7 +98,7 @@
 │                 PostgreSQL Database (Replit Managed)                  │
 │                                                                       │
 │  users · sessions · wallets · credit_ledger · facilities             │
-│  slots · bookings · payouts · notifications · leads                  │
+│  slots · bookings · payouts · notifications · leads · referrals      │
 └──────────────────────────────────────────────────────────────────────┘
                    │
                    ▼
@@ -252,13 +256,16 @@
 
 ```sql
 CREATE TABLE users (
-  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  phone         TEXT NOT NULL UNIQUE,
-  full_name     TEXT NOT NULL,
-  role          TEXT NOT NULL DEFAULT 'USER',
-               -- USER | PARTNER | ADMIN | MARKETING
+  id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  phone          TEXT NOT NULL UNIQUE,
+  full_name      TEXT NOT NULL,
+  role           TEXT NOT NULL DEFAULT 'USER',
+                 -- USER | PARTNER | ADMIN | MARKETING
   is_super_admin BOOLEAN NOT NULL DEFAULT false,
-  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+  device_id      TEXT UNIQUE,           -- device fingerprint (UUID); one account per device
+  referral_code  TEXT UNIQUE,           -- 8-char alphanumeric (no 0/1/I/O); auto-generated
+  referred_by_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 ```
 
@@ -291,7 +298,7 @@ CREATE TABLE credit_ledger (
   id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id       UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   amount        INTEGER NOT NULL,      -- positive = credit, negative = debit
-  type          TEXT NOT NULL,         -- TOPUP | BOOKING | REFUND | BONUS
+  type          TEXT NOT NULL,         -- TOPUP | BOOKING | REFUND | BONUS | REFERRAL_BONUS
   balance_after INTEGER NOT NULL,
   description   TEXT NOT NULL DEFAULT '',
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -402,6 +409,19 @@ CREATE TABLE leads (
 );
 ```
 
+### `referrals`
+
+```sql
+CREATE TABLE referrals (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  referrer_id   UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  new_user_id   UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  reward_status TEXT NOT NULL DEFAULT 'PENDING',
+                -- PENDING | AWARDED | FAILED
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+```
+
 ---
 
 ## 6. Module Screenshots & UI Guide
@@ -413,20 +433,24 @@ CREATE TABLE leads (
 
 The entry point for all users. Split-screen layout:
 - **Left:** FitBharat orange brand panel with tagline
-- **Right:** Phone number input → OTP verification card
+- **Right:** Phone number input → OTP verification card with optional referral code field
+
+**Referral Banner:** When a user arrives via an invite link (`/login?ref=CODE`), a green banner appears above the login card showing the referrer's name and the promise of 10 bonus credits on signup. The referral code is pre-filled and validated live against the API.
+
+**Device Fingerprint:** On first load the browser generates a UUID device ID stored in `localStorage` as `fb_device_id`. This is sent on OTP verify to bind the account to the device.
 
 ```
-┌─────────────────┬─────────────────────────────┐
-│                 │                             │
-│  FitBharat      │  Get Started                │
-│                 │  ─────────────────────      │
-│  One pass.      │  Phone Number               │
-│  Every gym &    │  [ 9876543210        ]      │
-│  yoga studio    │                             │
-│  in your city.  │  [  Continue →  ]           │
-│                 │                             │
-│  (orange bg)    │  (white card)               │
-└─────────────────┴─────────────────────────────┘
+┌─────────────────┬─────────────────────────────────────────┐
+│                 │  🎁 Ramakant Singh invited you!          │
+│  FitBharat      │     Sign up — both get 10 Credits (₹100) │
+│                 │  ─────────────────────                  │
+│  One pass.      │  Get Started                            │
+│  Every gym &    │  Phone Number                           │
+│  yoga studio    │  [ 9876543210              ]            │
+│  in your city.  │  Referral Code (optional)              │
+│                 │  [ U9TG4REK  ✓ Valid — Ramakant Singh ] │
+│  (orange bg)    │  [  Continue →  ]                       │
+└─────────────────┴─────────────────────────────────────────┘
 ```
 
 ---
@@ -464,6 +488,11 @@ Full-screen split: interactive Leaflet map on left, facility list panel on right
 #### B2 — Wallet
 
 Shows current Bharat Credit balance, bonus credits, top-up button (quick amounts + custom), and full transaction ledger with signed amounts color-coded (green = credit, red = debit).
+
+Also includes an **Invite Friends** card showing the user's unique referral link with:
+- One-click **Copy Link** button
+- **Send SMS** button (native SMS compose on mobile)
+- Live stats: friends invited and credits earned via referrals
 
 #### B3 — My Bookings
 
@@ -510,26 +539,33 @@ Timeline of upcoming and past bookings. Each booking shows:
 **Path prefix:** `/admin`
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│  CONTROL TOWER  │  Super Admin                              │
-├─────────────────────────────────────────────────────────────┤
-│  Overview  │  Facilities  │  Users  │  Payouts              │
-├─────────────────────────────────────────────────────────────┤
-│                                                             │
-│  Platform KPIs                                              │
-│  ┌──────────┐  ┌───────────┐  ┌──────────────┐            │
-│  │ Users    │  │ Facilities│  │ Total Credits │            │
-│  │  142     │  │   18      │  │   48,200     │            │
-│  └──────────┘  └───────────┘  └──────────────┘            │
-│                                                             │
-│  Facilities CRUD — Add / Edit / Delete with full form      │
-│  (name, type GYM/YOGA/CLUB, city, lat/lng, credits, etc.) │
-│                                                             │
-│  User Management — view all, change roles                  │
-│                                                             │
-│  Payouts — approve / reject PENDING payout requests        │
-└─────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────┐
+│  CONTROL TOWER  │  Super Admin                                        │
+├──────────────────────────────────────────────────────────────────────┤
+│  Overview  │  User Registry  │  Partner Registry  │                  │
+│  Partner Analytics  │  Financial Report                               │
+├──────────────────────────────────────────────────────────────────────┤
+│                                                                      │
+│  Overview Tab — platform KPIs:                                       │
+│  Credits Sold vs. Realized + realization rate bar                    │
+│  Refunded | Bonus Credits | Conversion | Gross GMV (₹)              │
+│  Registered Users | Total Bookings | Listed Facilities               │
+│                                                                      │
+│  ── Reference Points ──────────────────────────────────────────────  │
+│  ┌──────────────┐  ┌──────────────┐  ┌────────────────────────┐   │
+│  │ Total        │  │ Rewards      │  │ Credits Via Referral    │   │
+│  │ Referrals: 1 │  │ Awarded: 1   │  │ 20 Cr                  │   │
+│  └──────────────┘  └──────────────┘  └────────────────────────┘   │
+│                                                                      │
+│  User Registry — view all users, change roles, DEVICE RESET button │
+│  Partner Registry — facility CRUD                                    │
+│  Partner Analytics — bookings by facility, partner earnings          │
+│  Financial Report — full ledger reconciliation + payout approvals    │
+└──────────────────────────────────────────────────────────────────────┘
 ```
+
+> **Reference Points** section in Overview is a read-only summary card. Full referral chain analytics (referrer → new user, status, date) live in the **Marketing Hub → Referrals** sub-tab.  
+> **Device Reset** button in User Registry allows an admin to clear the `device_id` field for a user (e.g., user changed phone).
 
 ---
 
@@ -537,7 +573,7 @@ Timeline of upcoming and past bookings. Each booking shows:
 
 **Roles:** MARKETING, ADMIN  
 **Path:** `/marketing`  
-**Tabs:** Lead Discovery | Promo Codes
+**Sub-tabs:** Lead Discovery | Promo Codes | Referrals
 
 #### E1 — Lead Discovery Tab
 
@@ -602,6 +638,31 @@ The Lead Discovery tab has two stacked sections:
 #### E2 — Promo Codes Tab
 
 Code generator (prefix, type FLAT/PERCENT, discount, max uses) + full list of all codes with usage progress bars and copy buttons.
+
+#### E3 — Referrals Sub-tab
+
+Full referral chain analytics powered by `GET /api/admin-panel/referrals`.
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  MARKETING HUB  │  Lead Discovery  │  Promo Codes  │  Referrals │
+├─────────────────────────────────────────────────────────────┤
+│                                                             │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────────┐ │
+│  │ Total        │  │ Awarded      │  │ Credits          │ │
+│  │ Referrals: 1 │  │ 1            │  │ Distributed: 20  │ │
+│  └──────────────┘  └──────────────┘  └──────────────────┘ │
+│                                                             │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │ Referrer          New User        Status   Date     │   │
+│  │ Ramakant Singh    Fresh User      AWARDED  1 May 26 │   │
+│  │ 9654946353        8888888881                        │   │
+│  └─────────────────────────────────────────────────────┘   │
+└─────────────────────────────────────────────────────────────┘
+```
+
+- **Status badges:** AWARDED (green) | PENDING (yellow) | FAILED (red)
+- Data sourced from the `referrals` table via Drizzle self-join alias pattern
 
 ---
 
@@ -731,12 +792,16 @@ Marketing staff opens Marketing Hub → Lead Discovery tab
 
 ## 8. Credit Economy Design
 
+**Exchange Rate:** ₹10 = 1 Bharat Credit
+
 | Action | Effect on Wallet |
 |--------|-----------------|
 | Top-up (INR → Credits) | +credits (TOPUP ledger entry) |
 | Book a slot | −credit_cost (BOOKING ledger entry) |
 | Cancel booking (future) | +credit_cost refund (REFUND ledger entry) |
-| Bonus credits (promo) | +bonus_balance (BONUS ledger entry) |
+| Welcome bonus (new user) | +100 bonus credits (BONUS ledger entry) |
+| Promo code redemption | +bonus credits (BONUS ledger entry) |
+| Referral program (per party) | +10 bonus credits (REFERRAL_BONUS ledger entry) |
 | Partner payout (INR) | Settled externally; platform records reference |
 
 **Ledger entry type codes:**
@@ -746,7 +811,17 @@ Marketing staff opens Marketing Hub → Lead Discovery tab
 | `TOPUP` | User purchased credits via payment gateway |
 | `BOOKING` | Slot booked (negative amount) |
 | `REFUND` | Booking cancelled; credits returned |
-| `BONUS` | Promotional / referral credits |
+| `BONUS` | Welcome or promotional bonus credits |
+| `REFERRAL_BONUS` | Bonus credited to both referrer and new user on successful signup |
+
+**Device Locking & Fraud Prevention:**
+
+| Check | Rule |
+|-------|------|
+| New account on used device | Blocked — "Only one account per device is allowed" |
+| Existing user, new device | Blocked — "Account registered to a different device. Contact support." |
+| First login ever (no device bound) | Device is bound silently on OTP verify |
+| Admin resets device | `POST /api/admin-panel/users/:id/reset-device` clears `device_id` |
 
 ---
 
@@ -782,8 +857,10 @@ Marketing staff opens Marketing Hub → Lead Discovery tab
 | `artifacts/fitbharat/src/pages/home.tsx` | User Discover module |
 | `artifacts/fitbharat/src/pages/wallet.tsx` | Wallet module |
 | `artifacts/fitbharat/src/pages/partner.tsx` | Partner Hub |
-| `artifacts/fitbharat/src/pages/admin.tsx` | Control Tower (Admin) |
-| `artifacts/fitbharat/src/pages/marketing.tsx` | Marketing Hub (OSM discovery + leads + promos) |
+| `artifacts/fitbharat/src/pages/admin-panel.tsx` | Control Tower (Admin — Overview, Users, Partners, Analytics, Finance) |
+| `artifacts/fitbharat/src/pages/marketing.tsx` | Marketing Hub (Lead Discovery, Promo Codes, Referrals sub-tabs) |
+| `artifacts/api-server/src/utils/creditEngine.ts` | Pure business logic: normalizePhone, generateReferralCode, credit rate, bonus constants |
+| `artifacts/api-server/src/__tests__/creditEngine.test.ts` | Vitest unit tests — 40 tests covering all credit engine functions |
 | `artifacts/fitbharat/src/pages/partner-register.tsx` | Public partner registration |
 | `lib/api-spec/openapi.yaml` | Full OpenAPI 3.0 spec |
 | `lib/api-client-react/src/generated/api.ts` | Generated React Query hooks |
@@ -804,4 +881,4 @@ Marketing staff opens Marketing Hub → Lead Discovery tab
 
 ---
 
-*Document maintained by RKS Global Engineering. Last updated: April 2026 (v1.1 — Added OSM pincode discovery, updated architecture, leads flow, and role matrix).*
+*Document maintained by RKS Global Engineering. Last updated: May 2026 (v1.2 — Added Referral System, Device Locking, Marketing Referrals sub-tab, Admin Reference Points overview, Vitest unit tests, credit rate correction to ₹10/credit, updated schema and role matrix).*
