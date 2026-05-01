@@ -199,47 +199,53 @@ export default function Home() {
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6 max-w-6xl mx-auto w-full">
-          {featured && featured.length > 0 && !filterType && (
-            <div className="space-y-3">
-              <h2 className="text-sm font-bold text-muted-foreground uppercase tracking-wider">Featured near you</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {featured.map(facility => (
-                  <Link key={facility.id} href={`/facility/${facility.id}`}>
-                    <Card className="overflow-hidden cursor-pointer hover:border-primary/50 hover:shadow-md transition-all">
-                      <div className="h-40 bg-muted relative overflow-hidden">
-                        <img
-                          src={facility.imageUrl || `${import.meta.env.BASE_URL}default-gym.png`}
-                          alt={facility.name}
-                          className="w-full h-full object-cover"
-                          onError={(e) => { (e.target as HTMLImageElement).src = `${import.meta.env.BASE_URL}default-gym.png`; }}
-                        />
-                        <Badge className="absolute top-2 left-2 bg-black/50 backdrop-blur-md hover:bg-black/50 border-none text-white">
-                          {facility.type}
-                        </Badge>
-                        <div className="absolute bottom-2 right-2 bg-background/90 backdrop-blur-sm text-xs font-bold px-2 py-1 rounded-md">
-                          {facility.baseCreditCost} Cr
-                        </div>
-                      </div>
-                      <CardContent className="p-3">
-                        <div className="flex justify-between items-start mb-1">
-                          <h3 className="font-bold truncate">{facility.name}</h3>
-                          <div className="flex items-center text-sm font-medium shrink-0 ml-2">
-                            <Star className="w-3 h-3 text-yellow-500 fill-yellow-500 mr-1" />
-                            {facility.rating}
+          {(() => {
+            const filteredFeatured = featured
+              ? (filterType ? featured.filter(f => f.type === filterType) : featured)
+              : [];
+            if (!filteredFeatured.length) return null;
+            return (
+              <div className="space-y-3">
+                <h2 className="text-sm font-bold text-muted-foreground uppercase tracking-wider">Featured near you</h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {filteredFeatured.map(facility => (
+                    <Link key={facility.id} href={`/facility/${facility.id}`}>
+                      <Card className="overflow-hidden cursor-pointer hover:border-primary/50 hover:shadow-md transition-all">
+                        <div className="h-40 bg-muted relative overflow-hidden">
+                          <img
+                            src={facility.imageUrl || `${import.meta.env.BASE_URL}default-gym.png`}
+                            alt={facility.name}
+                            className="w-full h-full object-cover"
+                            onError={(e) => { (e.target as HTMLImageElement).src = `${import.meta.env.BASE_URL}default-gym.png`; }}
+                          />
+                          <Badge className="absolute top-2 left-2 bg-black/50 backdrop-blur-md hover:bg-black/50 border-none text-white">
+                            {facility.type}
+                          </Badge>
+                          <div className="absolute bottom-2 right-2 bg-background/90 backdrop-blur-sm text-xs font-bold px-2 py-1 rounded-md">
+                            {facility.baseCreditCost} Cr
                           </div>
                         </div>
-                        <p className="text-xs text-muted-foreground truncate">{facility.address}</p>
-                      </CardContent>
-                    </Card>
-                  </Link>
-                ))}
+                        <CardContent className="p-3">
+                          <div className="flex justify-between items-start mb-1">
+                            <h3 className="font-bold truncate">{facility.name}</h3>
+                            <div className="flex items-center text-sm font-medium shrink-0 ml-2">
+                              <Star className="w-3 h-3 text-yellow-500 fill-yellow-500 mr-1" />
+                              {facility.rating}
+                            </div>
+                          </div>
+                          <p className="text-xs text-muted-foreground truncate">{facility.address}</p>
+                        </CardContent>
+                      </Card>
+                    </Link>
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           <div className="space-y-3">
             <h2 className="text-sm font-bold text-muted-foreground uppercase tracking-wider">
-              {facilities?.length} Results
+              {(facilities?.length ?? 0) > 0 ? `${facilities?.length} Nearby` : "Nearby"}
             </h2>
             
             {isLoadingFacilities ? (
