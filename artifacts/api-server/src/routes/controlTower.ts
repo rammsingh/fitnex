@@ -265,6 +265,25 @@ router.post(
   },
 );
 
+// ── Full financial reset: wipe ledger + zero all wallets (Super Admin only) ─
+router.post(
+  "/admin-panel/full-reset",
+  requireAuth,
+  requireSuperAdmin,
+  async (req, res): Promise<void> => {
+    try {
+      await db.transaction(async (tx) => {
+        await tx.delete(creditLedgerTable);
+        await tx.update(walletsTable).set({ balance: 0, bonusBalance: 0 });
+      });
+      res.json({ ok: true });
+    } catch (err) {
+      req.log.error(err, "Failed to perform full reset");
+      res.status(500).json({ error: "Full reset failed" });
+    }
+  },
+);
+
 // ── Facility Registry (Admin+) ─────────────────────────────────────────────
 router.get(
   "/admin-panel/facilities-registry",

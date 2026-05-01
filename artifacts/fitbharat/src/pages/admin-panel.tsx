@@ -989,9 +989,30 @@ function WalletDrillPanel() {
 
 type FinDrillKey = "topup" | "realized" | "float" | "refund" | "bonus" | "gmv" | null;
 
-function FinancialReportTab({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
-  const { data, isLoading, isError } = useFinancialReport();
+function FinancialReportTab({ onNavigate, isSuperAdmin }: { onNavigate: (tab: TabId) => void; isSuperAdmin: boolean }) {
+  const { data, isLoading, isError, refetch } = useFinancialReport();
   const [expanded, setExpanded] = useState<FinDrillKey>(null);
+  const qc = useQueryClient();
+
+  const fullReset = useMutation({
+    mutationFn: async () => {
+      const r = await fetch(`${BASE()}api/admin-panel/full-reset`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+      });
+      if (!r.ok) {
+        const err = await r.json().catch(() => ({ error: "Failed" }));
+        throw new Error((err as { error?: string }).error ?? "Failed");
+      }
+      return r.json();
+    },
+    onSuccess: () => {
+      refetch();
+      qc.invalidateQueries({ queryKey: ["admin-users"] });
+      qc.invalidateQueries({ queryKey: ["financial-report"] });
+    },
+  });
 
   const toggle = (key: FinDrillKey) => setExpanded((prev) => (prev === key ? null : key));
 
@@ -1018,6 +1039,28 @@ function FinancialReportTab({ onNavigate }: { onNavigate: (tab: TabId) => void }
 
   return (
     <div className="space-y-6">
+      {/* ── Super Admin: Full Reset ── */}
+      {isSuperAdmin && (
+        <div className="flex items-center justify-between p-3 bg-red-50 border border-red-200 rounded-lg">
+          <div>
+            <p className="text-sm font-semibold text-red-800">Full Financial Reset</p>
+            <p className="text-xs text-red-600">Clears ALL ledger entries and resets every wallet to zero. Irreversible.</p>
+          </div>
+          <button
+            disabled={fullReset.isPending}
+            onClick={() => {
+              if (window.confirm("FULL RESET: This will permanently delete ALL credit ledger entries and set ALL wallet balances to zero.\n\nThis cannot be undone. Are you absolutely sure?")) {
+                fullReset.mutate();
+              }
+            }}
+            className="flex items-center gap-1.5 px-4 py-2 bg-red-600 text-white text-xs font-bold rounded hover:bg-red-700 disabled:opacity-50 shrink-0 ml-4"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            {fullReset.isPending ? "Resetting…" : "Reset to Zero"}
+          </button>
+        </div>
+      )}
+
       {/* ── Big summary card — each column is clickable ── */}
       <Card className="border-2 border-gray-400 bg-gray-50">
         <CardContent className="pt-6 space-y-4">
@@ -1301,7 +1344,7 @@ export default function AdminPanelPage() {
         {activeTab === "users"      && <UserRegistryTab isSuperAdmin={isSuperAdmin} />}
         {activeTab === "facilities" && <FacilityRegistryTab />}
         {activeTab === "analytics"  && <BookingAnalyticsTab />}
-        {activeTab === "finance"    && <FinancialReportTab onNavigate={setActiveTab} />}
+        {activeTab === "finance"    && <FinancialReportTab onNavigate={setActiveTab} isSuperAdmin={isSuperAdmin} />}
       </div>
     </div>
   );
