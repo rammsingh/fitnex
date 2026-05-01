@@ -1,9 +1,10 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import {
   Copy, Check, Plus, Tag, Megaphone, Percent, Users, BarChart2,
   Mail, Building2, MapPin, Search, UserPlus, CheckCircle2, Loader2,
   Globe, Phone, Telescope, AlertCircle, ChevronDown, ChevronUp,
-  Send, UserCheck,
+  Send, UserCheck, Sparkles, RefreshCw, MessageSquare, Instagram,
+  Smartphone, AtSign, Zap,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -1317,7 +1318,255 @@ function ReferralsTab() {
 }
 
 /* ── Main Page ──────────────────────────────────────────────────────── */
-type MarketingTab = "leads" | "promo" | "referrals";
+/* ── AI Content Studio Tab ──────────────────────────────────────────── */
+
+const CHANNELS = [
+  { id: "whatsapp",      label: "WhatsApp",      Icon: MessageSquare },
+  { id: "instagram",     label: "Instagram",     Icon: Instagram     },
+  { id: "sms",           label: "SMS",           Icon: Smartphone    },
+  { id: "email_subject", label: "Email Subject", Icon: AtSign        },
+  { id: "google_ad",     label: "Google Ad",     Icon: Zap           },
+  { id: "offer_banner",  label: "Banner/Poster", Icon: Megaphone     },
+] as const;
+
+const TONES = [
+  { id: "energetic", label: "⚡ Energetic" },
+  { id: "friendly",  label: "😊 Friendly"  },
+  { id: "urgent",    label: "🔥 Urgent"    },
+  { id: "premium",   label: "✨ Premium"   },
+  { id: "humorous",  label: "😄 Humorous"  },
+] as const;
+
+function AiStudio() {
+  const [gymName, setGymName]         = useState("");
+  const [city, setCity]               = useState("");
+  const [goal, setGoal]               = useState("attract new members");
+  const [channel, setChannel]         = useState<string>("whatsapp");
+  const [tone, setTone]               = useState<string>("energetic");
+  const [offer, setOffer]             = useState("");
+  const [audience, setAudience]       = useState("fitness enthusiasts");
+  const [generating, setGenerating]   = useState(false);
+  const [output, setOutput]           = useState("");
+  const [copied, setCopied]           = useState(false);
+  const [error, setError]             = useState("");
+  const outputRef = useRef<HTMLDivElement>(null);
+
+  async function generate() {
+    if (!gymName.trim()) { setError("Please enter your gym/studio name"); return; }
+    setGenerating(true);
+    setOutput("");
+    setError("");
+
+    try {
+      const res = await fetch("/api/ai/marketing-content", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ gymName: gymName.trim(), city: city.trim() || "your city", goal, channel, tone, offer: offer.trim(), targetAudience: audience.trim() }),
+      });
+
+      if (!res.ok || !res.body) {
+        setError("Failed to generate content. Please try again.");
+        return;
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+        for (const line of lines) {
+          if (!line.startsWith("data: ")) continue;
+          try {
+            const json = JSON.parse(line.slice(6)) as { content?: string; done?: boolean; error?: string };
+            if (json.error) { setError(json.error); break; }
+            if (json.content) setOutput((p) => p + json.content);
+          } catch { /* skip malformed lines */ }
+        }
+      }
+    } catch {
+      setError("Network error. Please check your connection.");
+    } finally {
+      setGenerating(false);
+    }
+  }
+
+  function copyOutput() {
+    navigator.clipboard.writeText(output).catch(() => {});
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
+  return (
+    <div className="space-y-5">
+      {/* Header */}
+      <Card className="border-purple-200 bg-gradient-to-r from-purple-50 to-pink-50">
+        <CardContent className="pt-5 pb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-purple-100 flex items-center justify-center">
+              <Sparkles className="w-5 h-5 text-purple-600" />
+            </div>
+            <div>
+              <h2 className="font-bold text-lg">AI Content Studio</h2>
+              <p className="text-sm text-muted-foreground">Generate marketing copy for your gym in seconds — powered by AI</p>
+            </div>
+            <Badge className="ml-auto bg-purple-100 text-purple-800 border-purple-300 text-xs border">Beta</Badge>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="grid md:grid-cols-2 gap-5">
+        {/* Form */}
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm">Campaign Details</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div>
+              <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Gym / Studio Name *</Label>
+              <Input
+                value={gymName}
+                onChange={(e) => setGymName(e.target.value)}
+                placeholder="e.g. Power Health GYM & WELLNESS Centre"
+                className="mt-1"
+              />
+            </div>
+
+            <div>
+              <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">City</Label>
+              <Input value={city} onChange={(e) => setCity(e.target.value)} placeholder="e.g. Greater Noida" className="mt-1" />
+            </div>
+
+            <div>
+              <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Campaign Goal</Label>
+              <Select value={goal} onValueChange={setGoal}>
+                <SelectTrigger className="mt-1">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {["attract new members","promote a special offer","increase class bookings","drive trial visits","announce new equipment","build brand awareness","re-engage inactive members"].map((g) => (
+                    <SelectItem key={g} value={g}>{g.charAt(0).toUpperCase() + g.slice(1)}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div>
+              <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Special Offer (optional)</Label>
+              <Input value={offer} onChange={(e) => setOffer(e.target.value)} placeholder="e.g. First month at ₹999 only" className="mt-1" />
+            </div>
+
+            <div>
+              <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Target Audience</Label>
+              <Input value={audience} onChange={(e) => setAudience(e.target.value)} placeholder="e.g. working professionals, students" className="mt-1" />
+            </div>
+
+            {/* Channel */}
+            <div>
+              <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Channel</Label>
+              <div className="grid grid-cols-3 gap-2 mt-2">
+                {CHANNELS.map(({ id, label, Icon }) => (
+                  <button
+                    key={id}
+                    onClick={() => setChannel(id)}
+                    className={`flex flex-col items-center gap-1 p-2 rounded-lg border text-xs font-medium transition-all ${
+                      channel === id
+                        ? "bg-purple-100 border-purple-400 text-purple-800"
+                        : "border-gray-200 hover:border-purple-300 text-muted-foreground"
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Tone */}
+            <div>
+              <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Tone</Label>
+              <div className="flex flex-wrap gap-2 mt-2">
+                {TONES.map(({ id, label }) => (
+                  <button
+                    key={id}
+                    onClick={() => setTone(id)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${
+                      tone === id
+                        ? "bg-purple-600 text-white border-purple-600"
+                        : "border-gray-200 hover:border-purple-300 text-muted-foreground"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {error && <p className="text-xs text-red-500 bg-red-50 border border-red-200 rounded px-3 py-2">{error}</p>}
+
+            <Button
+              className="w-full bg-purple-600 hover:bg-purple-700 text-white"
+              onClick={() => void generate()}
+              disabled={generating}
+            >
+              {generating ? (
+                <><Loader2 className="w-4 h-4 animate-spin mr-2" /> Generating…</>
+              ) : (
+                <><Sparkles className="w-4 h-4 mr-2" /> Generate 3 Variations</>
+              )}
+            </Button>
+          </CardContent>
+        </Card>
+
+        {/* Output */}
+        <Card>
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-sm">Generated Content</CardTitle>
+              {output && (
+                <div className="flex gap-2">
+                  <Button size="sm" variant="ghost" onClick={() => void generate()} disabled={generating}>
+                    <RefreshCw className="w-3.5 h-3.5 mr-1" /> Regenerate
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={copyOutput}>
+                    {copied ? <><Check className="w-3.5 h-3.5 mr-1 text-green-600" /> Copied!</> : <><Copy className="w-3.5 h-3.5 mr-1" /> Copy All</>}
+                  </Button>
+                </div>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div
+              ref={outputRef}
+              className={`min-h-[340px] rounded-lg border p-4 text-sm whitespace-pre-wrap font-mono leading-relaxed transition-colors ${
+                output ? "bg-white border-purple-200" : "bg-gray-50 border-dashed text-muted-foreground flex items-center justify-center"
+              }`}
+            >
+              {output || (
+                <div className="text-center w-full py-10">
+                  <Sparkles className="w-8 h-8 text-purple-300 mx-auto mb-2" />
+                  <p className="text-sm text-muted-foreground">Fill in the details and click<br /><strong>Generate 3 Variations</strong></p>
+                </div>
+              )}
+              {generating && <span className="inline-block w-2 h-4 bg-purple-500 animate-pulse ml-0.5 rounded-sm" />}
+            </div>
+            {output && (
+              <p className="text-xs text-muted-foreground mt-3">
+                AI-generated content — review before publishing. Best for inspiration and drafts.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+type MarketingTab = "leads" | "promo" | "referrals" | "ai";
 
 export default function MarketingPage() {
   const [tab, setTab] = useState<MarketingTab>("leads");
@@ -1327,7 +1576,7 @@ export default function MarketingPage() {
       <div className="flex items-start justify-between flex-wrap gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Marketing Hub</h1>
-          <p className="text-muted-foreground mt-1">Partner acquisition, promo codes, and campaign tools</p>
+          <p className="text-muted-foreground mt-1">Partner acquisition, promo codes, AI content, and campaign tools</p>
         </div>
         <Badge variant="outline" className="text-xs border-yellow-500 text-yellow-800">Phase 1 Pilot</Badge>
       </div>
@@ -1338,14 +1587,19 @@ export default function MarketingPage() {
           { id: "leads",     label: "Lead Discovery", icon: Building2  },
           { id: "promo",     label: "Promo Codes",    icon: Tag        },
           { id: "referrals", label: "Referrals",      icon: UserCheck  },
+          { id: "ai",        label: "AI Studio",      icon: Sparkles   },
         ] as { id: MarketingTab; label: string; icon: React.ElementType }[]).map(({ id, label, icon: Icon }) => (
           <button
             key={id}
             onClick={() => setTab(id)}
             className={`flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-medium transition-colors ${
               tab === id
-                ? "bg-white shadow-sm text-yellow-900"
-                : "text-yellow-700 hover:bg-yellow-200"
+                ? id === "ai"
+                  ? "bg-purple-600 shadow-sm text-white"
+                  : "bg-white shadow-sm text-yellow-900"
+                : id === "ai"
+                  ? "text-purple-700 hover:bg-yellow-200"
+                  : "text-yellow-700 hover:bg-yellow-200"
             }`}
           >
             <Icon className="w-4 h-4" />
@@ -1357,6 +1611,7 @@ export default function MarketingPage() {
       {tab === "leads"     && <LeadDiscovery />}
       {tab === "promo"     && <PromoCodes />}
       {tab === "referrals" && <ReferralsTab />}
+      {tab === "ai"        && <AiStudio />}
     </div>
   );
 }

@@ -14,6 +14,7 @@ import leadsRouter from "./leads";
 import discoverRouter from "./discover";
 import osmSyncRouter from "./osmSync";
 import auditRouter from "./audit";
+import aiMarketingRouter from "./aiMarketing";
 
 const router: IRouter = Router();
 
@@ -32,5 +33,6 @@ router.use(leadsRouter);
 router.use(discoverRouter);
 router.use(osmSyncRouter);
 router.use(auditRouter);
+router.use(aiMarketingRouter);
 
 export default router;

@@ -91,6 +91,12 @@ const ALL_NAV_LINKS: NavLink[] = [
     match: (p) => p.startsWith("/marketing"),
     roles: ["MARKETING", "ADMIN"],
   },
+  {
+    href:  "/profile",
+    label: "My Profile",
+    match: (p) => p === "/profile",
+    roles: ["USER", "PARTNER", "ADMIN", "MARKETING"],
+  },
 ];
 
 const MOBILE_NAV_LINKS = [
@@ -101,6 +107,7 @@ const MOBILE_NAV_LINKS = [
   { href: "/admin",      Icon: Building2,   label: "Hub",      match: (p: string) => p.startsWith("/admin") && !p.startsWith("/admin-panel"), roles: ["PARTNER", "ADMIN"] },
   { href: "/admin-panel",Icon: ShieldCheck, label: "Tower",    match: (p: string) => p.startsWith("/admin-panel"),          roles: ["ADMIN"] },
   { href: "/marketing",  Icon: Megaphone,   label: "Mktg",     match: (p: string) => p.startsWith("/marketing"),           roles: ["MARKETING", "ADMIN"] },
+  { href: "/profile",    Icon: UserIcon,    label: "Profile",  match: (p: string) => p === "/profile",                      roles: ["USER", "PARTNER", "ADMIN", "MARKETING"] },
 ];
 
 export default function Layout({ children }: { children: React.ReactNode }) {

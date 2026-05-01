@@ -33,7 +33,7 @@ Welcome bonus: 100 credits. Referral bonus: +10 to both sides.
 | payouts | Partner payout requests + settlement |
 | notifications | In-app partner inbox events |
 | referrals | referrer_id, new_user_id, reward_status (AWARDED/PENDING/FAILED) |
-| osm_locations | **11,044** fitness locations — 1,044 from OSM + 10,000 from CSV; unique on (name, lat, lon); bigint PK (hash-based for CSV rows); 98 cities; 5 regions |
+| osm_locations | **11,072** fitness locations — 1,044 from OSM + 10,000 from CSV + 28 manual (Gaur City 2/GNW/Noida); unique on (name, lat, lon); bigint PK; 98 cities; 5 regions |
 | leads | Marketing prospects with contact info and invite status |
 
 ## OSM Facility Database
@@ -51,6 +51,12 @@ Welcome bonus: 100 credits. Referral bonus: +10 to both sides.
 - `POST /auth/otp/verify` — verify OTP, create session, 100-credit welcome bonus, save `lat`/`lon` + `lastLoginAt`
 - `POST /auth/logout`
 - `GET /me`
+- `PATCH /auth/me` — update `fullName` (authenticated)
+
+### AI Marketing (ADMIN / MARKETING)
+- `POST /ai/marketing-content` — stream 3 ad/content variations (SSE); body: `{ gymName, goal, tone, channel }`
+- `POST /ai/gym-description` — stream a gym listing description; body: `{ gymName, location, facilities }`
+- Uses Replit AI OpenAI integration (`gpt-4o-mini`); streams via `text/event-stream`
 
 ### Wallet
 - `GET /wallet`
@@ -109,7 +115,8 @@ Welcome bonus: 100 credits. Referral bonus: +10 to both sides.
 | /partner | Partner QR check-in desk (scan/manual entry) | PARTNER, ADMIN |
 | /admin | Partner Hub — facility management, slots, earnings | PARTNER, ADMIN |
 | /admin-panel | Control Tower — KPIs, user registry (with last-login location), facility registry | ADMIN |
-| /marketing | Marketing Hub — **city + pincode discovery**, lead management, promo codes, referrals | MARKETING, ADMIN |
+| /marketing | Marketing Hub — **city + pincode discovery**, lead management, promo codes, referrals, **AI Content Studio** | MARKETING, ADMIN |
+| /profile | User profile — name edit, referral code, wallet summary | All (authenticated) |
 | /partner-register | Public partner self-registration (no auth) | Public |
 
 ## Marketing Hub — Facility Discovery
@@ -183,11 +190,23 @@ pnpm --filter @workspace/scripts run enrich:pincodes  # Enrich pincodes via Nomi
 
 ## Unit Tests
 
-Vitest unit tests in `artifacts/api-server/src/__tests__/creditEngine.test.ts` — 40 tests covering:
+Vitest unit tests across 2 test files — **88 tests total**:
+
+**`creditEngine.test.ts`** (40 tests):
 - Constants: credit rate (₹10 = 1), welcome bonus, referral bonus, mock OTP
 - `normalizePhone`, `isValidPhone`, `isValidOtp`, `generateReferralCode`, `isValidReferralCode`
 - `creditsToInr` / `inrToCredits`: bidirectional, floor on partials
 - `calcReferralReward`: AWARDED/PENDING/FAILED status handling
+
+**`settlement.test.ts`** (48 tests):
+- Commission formula: `floor(gross × 0.25)`, GST: `floor(commission × 0.18)`, net: `gross − commission − gst`
+- Wallet arithmetic: bonus-first deduction, refund to balance, topup rounding
+- Referral reward edge cases: AWARDED vs non-AWARDED, both parties, zero amounts
+- Phone validation: 10-digit normalisation, strip non-digits, length checks
+- OTP validation: equality-check semantics, custom expected OTP, empty string
+- Referral code: exactly 8 chars `[A-Z2-9]`, no 0/1, case-sensitivity
+- `generateReferralCode`: always 8 chars, passes validator, high uniqueness
+- Booking rules: credit deduction, refund, prevent double-cancel, floor rounding
 
 Run: `pnpm --filter @workspace/api-server run test`
 

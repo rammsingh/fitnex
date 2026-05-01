@@ -270,6 +270,22 @@ router.post("/auth/logout", async (req, res): Promise<void> => {
   res.json({ ok: true });
 });
 
+// ── Update Profile ───────────────────────────────────────────────────────────
+router.patch("/me", requireAuth, async (req, res): Promise<void> => {
+  const userId = req.user!.id;
+  const { fullName } = req.body as { fullName?: string };
+  if (!fullName || typeof fullName !== "string" || fullName.trim().length < 2) {
+    res.status(400).json({ error: "fullName must be at least 2 characters" });
+    return;
+  }
+  const [updated] = await db
+    .update(usersTable)
+    .set({ fullName: fullName.trim() })
+    .where(eq(usersTable.id, userId))
+    .returning();
+  res.json({ ok: true, fullName: updated.fullName });
+});
+
 // ── Get Me ──────────────────────────────────────────────────────────────────
 router.get("/me", requireAuth, async (req, res): Promise<void> => {
   const userId = req.user!.id;
