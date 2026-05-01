@@ -210,22 +210,11 @@ async function syncRegion(region: string, bounds: string): Promise<number> {
     let address = tagAddr;
     let pincode = tagPincode;
 
-    // If essential fields are missing, call Nominatim (rate-limited: 1 req/s)
-    if (!pincode || !city) {
-      await sleep(1100);
-      const geo = await reverseGeocode(lat, lon);
-      pincode ??= geo.pincode;
-      if (!city) city = geo.city;
-      if (!address) address = geo.address;
-    }
+    // Nominatim enrichment is skipped during fast sync.
+    // Run `pnpm --filter @workspace/scripts run enrich:pincodes` separately.
 
-    // Phone: use OSM tags first, then Google Places if available
-    let phone = tags.phone ?? tags["contact:phone"] ?? "";
-    if (!phone && PLACES_KEY) {
-      await sleep(200);
-      const gPhone = await googlePlacesPhone(rawName.trim(), lat, lon);
-      if (gPhone) phone = gPhone;
-    }
+    // Phone: use OSM tags only (Google Places enrichment runs separately too)
+    const phone = tags.phone ?? tags["contact:phone"] ?? "";
 
     rows.push({
       id:        el.id,

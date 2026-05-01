@@ -7,10 +7,12 @@
     "hello": "tsx ./src/hello.ts",
     "seed:osm": "tsx ./src/seedOsmLocations.ts",
     "sync:osm": "tsx ./src/syncOsmData.ts",
+    "enrich:pincodes": "tsx ./src/enrichPincodes.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@workspace/db": "workspace:*"
+    "@workspace/db": "workspace:*",
+    "drizzle-orm": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
