@@ -367,6 +367,23 @@ function UserRegistryTab({ isSuperAdmin }: { isSuperAdmin: boolean }) {
     onError: (e: Error) => setBalanceError(e.message),
   });
 
+  const resetAllWallets = useMutation({
+    mutationFn: async () => {
+      const r = await fetch(`${BASE()}api/admin-panel/reset-all-wallets`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ note: "Admin: system-wide wallet reset" }),
+        credentials: "include",
+      });
+      if (!r.ok) {
+        const err = await r.json().catch(() => ({ error: "Failed" }));
+        throw new Error((err as { error?: string }).error ?? "Failed");
+      }
+      return r.json() as Promise<{ ok: boolean; usersReset: number }>;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-users"] }),
+  });
+
   const submitBalance = (userId: string) => {
     const n = parseInt(balanceAmount, 10);
     if (!balanceAmount || isNaN(n) || n <= 0) {
@@ -398,9 +415,27 @@ function UserRegistryTab({ isSuperAdmin }: { isSuperAdmin: boolean }) {
           {data?.length ?? 0} registered accounts
           {isSuperAdmin && " · Role changes & balance adjustments enabled"}
         </p>
-        <div className="flex items-center gap-1.5 text-xs text-muted-foreground bg-gray-100 rounded px-2 py-1">
-          <Wallet className="w-3.5 h-3.5" />
-          Balance = purchased credits &nbsp;|&nbsp; Bonus = welcome/promo credits
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground bg-gray-100 rounded px-2 py-1">
+            <Wallet className="w-3.5 h-3.5" />
+            Balance = purchased credits &nbsp;|&nbsp; Bonus = welcome/promo credits
+          </div>
+          {isSuperAdmin && (
+            <button
+              disabled={resetAllWallets.isPending}
+              onClick={() => {
+                const nonZero = (data ?? []).filter((u) => (u.balance ?? 0) > 0 || (u.bonusBalance ?? 0) > 0);
+                if (nonZero.length === 0) { alert("All wallets are already at zero."); return; }
+                if (window.confirm(`Reset ALL wallets to zero for ${nonZero.length} user(s)? Both balance and bonus will be cleared. This cannot be undone.`)) {
+                  resetAllWallets.mutate();
+                }
+              }}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-red-600 text-white text-xs rounded font-medium hover:bg-red-700 disabled:opacity-50"
+            >
+              <RotateCcw className="w-3 h-3" />
+              {resetAllWallets.isPending ? "Resetting all…" : "Reset ALL Wallets"}
+            </button>
+          )}
         </div>
       </div>
       <div className="overflow-x-auto rounded-lg border border-gray-300">
@@ -571,14 +606,14 @@ function UserRegistryTab({ isSuperAdmin }: { isSuperAdmin: boolean }) {
                               <button
                                 disabled={adjustBalance.isPending || resetBalance.isPending}
                                 onClick={() => {
-                                  if (window.confirm(`Reset ENTIRE balance of ${(u.balance ?? 0).toLocaleString("en-IN")} Cr to zero for ${u.fullName}? This cannot be undone.`)) {
+                                  if (window.confirm(`Reset ENTIRE balance (${(u.balance ?? 0).toLocaleString("en-IN")} Cr) AND bonus (${(u.bonusBalance ?? 0).toLocaleString("en-IN")} Cr) to zero for ${u.fullName}? This cannot be undone.`)) {
                                     resetBalance.mutate({ id: u.id, note: balanceNote || "Admin: balance reset to zero" });
                                   }
                                 }}
                                 className="flex items-center gap-1 px-3 py-1.5 bg-red-600 text-white text-xs rounded font-medium hover:bg-red-700 disabled:opacity-50"
                               >
                                 <RotateCcw className="w-3 h-3" />
-                                {resetBalance.isPending ? "Resetting…" : "Reset to Zero"}
+                                {resetBalance.isPending ? "Resetting…" : "Reset All to Zero"}
                               </button>
                             )}
                             <button

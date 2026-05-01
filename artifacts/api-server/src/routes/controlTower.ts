@@ -177,25 +177,37 @@ router.post(
           .onConflictDoNothing();
 
         const [before] = await tx
-          .select({ balance: walletsTable.balance })
+          .select({ balance: walletsTable.balance, bonusBalance: walletsTable.bonusBalance })
           .from(walletsTable)
           .where(eq(walletsTable.userId, userId));
 
         const currentBalance = before?.balance ?? 0;
-        if (currentBalance === 0) return;
+        const currentBonus = before?.bonusBalance ?? 0;
+        if (currentBalance === 0 && currentBonus === 0) return;
 
         await tx
           .update(walletsTable)
-          .set({ balance: 0 })
+          .set({ balance: 0, bonusBalance: 0 })
           .where(eq(walletsTable.userId, userId));
 
-        await tx.insert(creditLedgerTable).values({
-          userId,
-          type: "REFUND",
-          amount: -currentBalance,
-          balanceAfter: 0,
-          description: note ?? "Admin: balance reset to zero",
-        });
+        if (currentBalance !== 0) {
+          await tx.insert(creditLedgerTable).values({
+            userId,
+            type: "REFUND",
+            amount: -currentBalance,
+            balanceAfter: 0,
+            description: note ?? "Admin: balance reset to zero",
+          });
+        }
+        if (currentBonus !== 0) {
+          await tx.insert(creditLedgerTable).values({
+            userId,
+            type: "REFUND",
+            amount: -currentBonus,
+            balanceAfter: 0,
+            description: note ?? "Admin: bonus reset to zero",
+          });
+        }
       });
 
       const [wallet] = await db
@@ -207,6 +219,48 @@ router.post(
     } catch (err) {
       req.log.error(err, "Failed to reset user balance");
       res.status(500).json({ error: "Failed to reset balance" });
+    }
+  },
+);
+
+// ── Reset ALL wallets to zero (Super Admin only) ────────────────────────────
+router.post(
+  "/admin-panel/reset-all-wallets",
+  requireAuth,
+  requireSuperAdmin,
+  async (req, res): Promise<void> => {
+    const { note } = req.body as { note?: string };
+    try {
+      const wallets = await db
+        .select({ userId: walletsTable.userId, balance: walletsTable.balance, bonusBalance: walletsTable.bonusBalance })
+        .from(walletsTable);
+
+      let usersReset = 0;
+
+      for (const w of wallets) {
+        if (w.balance === 0 && w.bonusBalance === 0) continue;
+        await db.transaction(async (tx) => {
+          await tx.update(walletsTable).set({ balance: 0, bonusBalance: 0 }).where(eq(walletsTable.userId, w.userId));
+          if (w.balance !== 0) {
+            await tx.insert(creditLedgerTable).values({
+              userId: w.userId, type: "REFUND", amount: -w.balance, balanceAfter: 0,
+              description: note ?? "Admin: bulk wallet reset to zero",
+            });
+          }
+          if (w.bonusBalance !== 0) {
+            await tx.insert(creditLedgerTable).values({
+              userId: w.userId, type: "REFUND", amount: -w.bonusBalance, balanceAfter: 0,
+              description: note ?? "Admin: bulk bonus reset to zero",
+            });
+          }
+        });
+        usersReset++;
+      }
+
+      res.json({ ok: true, usersReset });
+    } catch (err) {
+      req.log.error(err, "Failed to reset all wallets");
+      res.status(500).json({ error: "Failed to reset all wallets" });
     }
   },
 );
