@@ -189,4 +189,106 @@ router.get(
   },
 );
 
+// ── Facility Drill-Down (Admin+) ────────────────────────────────────────────
+router.get(
+  "/admin-panel/facility-drill/:facilityId",
+  requireAuth,
+  requireAdmin,
+  async (req, res): Promise<void> => {
+    const facilityId = String(req.params.facilityId);
+
+    const [facilityRows] = await db
+      .select({
+        id:             facilitiesTable.id,
+        name:           facilitiesTable.name,
+        type:           facilitiesTable.type,
+        city:           facilitiesTable.city,
+        address:        facilitiesTable.address,
+        baseCreditCost: facilitiesTable.baseCreditCost,
+        ownerPhone:     usersTable.phone,
+      })
+      .from(facilitiesTable)
+      .leftJoin(usersTable, eq(usersTable.id, facilitiesTable.ownerId))
+      .where(eq(facilitiesTable.id, facilityId));
+
+    if (!facilityRows) {
+      res.status(404).json({ error: "Facility not found" });
+      return;
+    }
+
+    const slots = await db
+      .select({
+        id:            slotsTable.id,
+        startTime:     slotsTable.startTime,
+        endTime:       slotsTable.endTime,
+        totalCapacity: slotsTable.totalCapacity,
+        creditCost:    slotsTable.creditCost,
+      })
+      .from(slotsTable)
+      .where(eq(slotsTable.facilityId, facilityId))
+      .orderBy(slotsTable.startTime);
+
+    const bookingRows = await db
+      .select({
+        slotId: bookingsTable.slotId,
+        status: bookingsTable.status,
+        cnt:    count(),
+      })
+      .from(bookingsTable)
+      .innerJoin(slotsTable, eq(slotsTable.id, bookingsTable.slotId))
+      .where(eq(slotsTable.facilityId, facilityId))
+      .groupBy(bookingsTable.slotId, bookingsTable.status);
+
+    const bMap: Record<string, Record<string, number>> = {};
+    for (const r of bookingRows) {
+      bMap[r.slotId] ??= {};
+      bMap[r.slotId][r.status] = Number(r.cnt);
+    }
+
+    let totalCreditsEarned = 0;
+    let totalBooked = 0;
+    let totalAttended = 0;
+    let totalCancelled = 0;
+
+    const slotDetails = slots.map((s) => {
+      const b = bMap[s.id] ?? {};
+      const booked     = (b["BOOKED"]   ?? 0) + (b["ATTENDED"] ?? 0);
+      const attended   = b["ATTENDED"]  ?? 0;
+      const cancelled  = b["CANCELLED"] ?? 0;
+      const creditsEarned = attended * s.creditCost;
+      totalCreditsEarned += creditsEarned;
+      totalBooked    += booked;
+      totalAttended  += attended;
+      totalCancelled += cancelled;
+      return {
+        slotId:        s.id,
+        startTime:     s.startTime,
+        endTime:       s.endTime,
+        totalCapacity: s.totalCapacity,
+        creditCost:    s.creditCost,
+        booked,
+        attended,
+        cancelled,
+        creditsEarned,
+      };
+    });
+
+    res.json({
+      facilityId:         facilityRows.id,
+      facilityName:       facilityRows.name,
+      facilityType:       facilityRows.type,
+      city:               facilityRows.city,
+      address:            facilityRows.address,
+      baseCreditCost:     facilityRows.baseCreditCost,
+      ownerPhone:         facilityRows.ownerPhone,
+      totalSlots:         slots.length,
+      totalBooked,
+      totalAttended,
+      totalCancelled,
+      totalCreditsEarned,
+      slots:              slotDetails,
+    });
+  },
+);
+
 export default router;

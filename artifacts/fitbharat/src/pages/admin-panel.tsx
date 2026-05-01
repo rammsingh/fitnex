@@ -14,6 +14,8 @@ import {
   Dumbbell,
   UserCog,
   ChevronDown,
+  ChevronUp,
+  Coins,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -72,6 +74,34 @@ interface BookingAnalytic {
   totalAttended: number;
   totalCancelled: number;
   occupancyRate: number;
+}
+
+interface SlotDrillDown {
+  slotId: string;
+  startTime: string;
+  endTime: string;
+  totalCapacity: number;
+  creditCost: number;
+  booked: number;
+  attended: number;
+  cancelled: number;
+  creditsEarned: number;
+}
+
+interface FacilityDrillDown {
+  facilityId: string;
+  facilityName: string;
+  facilityType: string;
+  city: string;
+  address: string;
+  baseCreditCost: number;
+  ownerPhone?: string | null;
+  totalSlots: number;
+  totalBooked: number;
+  totalAttended: number;
+  totalCancelled: number;
+  totalCreditsEarned: number;
+  slots: SlotDrillDown[];
 }
 
 // ─── Fetcher helpers ──────────────────────────────────────────────────────────
@@ -343,8 +373,121 @@ function FacilityRegistryTab() {
   );
 }
 
+function FacilityDrillDownPanel({ facilityId }: { facilityId: string }) {
+  const { data, isLoading, isError } = useQuery<FacilityDrillDown>({
+    queryKey: ["facility-drill", facilityId],
+    queryFn: async () => {
+      const r = await fetch(`${BASE()}api/admin-panel/facility-drill/${facilityId}`, { credentials: "include" });
+      if (!r.ok) throw new Error("Failed");
+      return r.json();
+    },
+  });
+
+  if (isLoading)
+    return <div className="py-4 text-center text-xs text-muted-foreground">Loading details…</div>;
+  if (isError || !data)
+    return <div className="py-4 text-center text-xs text-red-500">Failed to load details</div>;
+
+  const fmt = (d: string) => {
+    const dt = new Date(d);
+    return dt.toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: true });
+  };
+
+  return (
+    <div className="mt-3 border-t border-gray-200 pt-3 space-y-4">
+      {/* Summary row */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="bg-orange-50 border border-orange-200 rounded-lg p-3 text-center">
+          <div className="text-lg font-bold text-orange-700">{data.totalBooked}</div>
+          <div className="text-xs text-orange-600 mt-0.5">Total Booked</div>
+        </div>
+        <div className="bg-green-50 border border-green-200 rounded-lg p-3 text-center">
+          <div className="text-lg font-bold text-green-700">{data.totalAttended}</div>
+          <div className="text-xs text-green-600 mt-0.5">Attended</div>
+        </div>
+        <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-center">
+          <div className="text-lg font-bold text-red-700">{data.totalCancelled}</div>
+          <div className="text-xs text-red-600 mt-0.5">Cancelled</div>
+        </div>
+        <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-center">
+          <div className="text-lg font-bold text-amber-700 flex items-center justify-center gap-1">
+            <Coins className="w-4 h-4" />{data.totalCreditsEarned}
+          </div>
+          <div className="text-xs text-amber-600 mt-0.5">Credits Earned</div>
+        </div>
+      </div>
+
+      {/* Partner meta */}
+      <div className="text-xs text-muted-foreground flex flex-wrap gap-x-4 gap-y-1">
+        <span><span className="font-medium">Address:</span> {data.address}</span>
+        {data.ownerPhone && <span><span className="font-medium">Owner:</span> {data.ownerPhone}</span>}
+        <span><span className="font-medium">Base cost:</span> {data.baseCreditCost} Cr/slot</span>
+      </div>
+
+      {/* Slot breakdown table */}
+      {data.slots.length > 0 ? (
+        <div className="overflow-x-auto rounded-lg border border-gray-200">
+          <table className="w-full text-xs">
+            <thead className="bg-gray-50 text-gray-600 uppercase tracking-wide">
+              <tr>
+                <th className="px-3 py-2 text-left">Slot</th>
+                <th className="px-3 py-2 text-left">Time</th>
+                <th className="px-3 py-2 text-center">Cap</th>
+                <th className="px-3 py-2 text-center">Booked</th>
+                <th className="px-3 py-2 text-center">Attended</th>
+                <th className="px-3 py-2 text-center">Cancelled</th>
+                <th className="px-3 py-2 text-right">Credits Earned</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {data.slots.map((s, i) => (
+                <tr key={s.slotId} className="bg-white hover:bg-gray-50">
+                  <td className="px-3 py-2 text-muted-foreground">#{i + 1}</td>
+                  <td className="px-3 py-2 whitespace-nowrap">
+                    <div>{fmt(s.startTime)}</div>
+                    <div className="text-gray-400">→ {fmt(s.endTime)}</div>
+                  </td>
+                  <td className="px-3 py-2 text-center text-muted-foreground">{s.totalCapacity}</td>
+                  <td className="px-3 py-2 text-center">
+                    <span className={`font-semibold ${s.booked > 0 ? "text-orange-700" : "text-gray-400"}`}>{s.booked}</span>
+                  </td>
+                  <td className="px-3 py-2 text-center">
+                    <span className={`font-semibold ${s.attended > 0 ? "text-green-700" : "text-gray-400"}`}>{s.attended}</span>
+                  </td>
+                  <td className="px-3 py-2 text-center">
+                    <span className={`font-semibold ${s.cancelled > 0 ? "text-red-600" : "text-gray-400"}`}>{s.cancelled}</span>
+                  </td>
+                  <td className="px-3 py-2 text-right">
+                    {s.creditsEarned > 0
+                      ? <span className="font-bold text-amber-700">{s.creditsEarned} Cr</span>
+                      : <span className="text-gray-400">—</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot className="bg-gray-50 border-t border-gray-200 font-semibold">
+              <tr>
+                <td colSpan={3} className="px-3 py-2 text-xs text-muted-foreground">
+                  {data.totalSlots} slot{data.totalSlots !== 1 ? "s" : ""}
+                </td>
+                <td className="px-3 py-2 text-center text-xs text-orange-700">{data.totalBooked}</td>
+                <td className="px-3 py-2 text-center text-xs text-green-700">{data.totalAttended}</td>
+                <td className="px-3 py-2 text-center text-xs text-red-600">{data.totalCancelled}</td>
+                <td className="px-3 py-2 text-right text-xs text-amber-700">{data.totalCreditsEarned} Cr</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      ) : (
+        <div className="text-center py-4 text-xs text-muted-foreground">No slots created yet</div>
+      )}
+    </div>
+  );
+}
+
 function BookingAnalyticsTab() {
   const { data, isLoading, isError } = useBookingAnalytics();
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   if (isLoading) return <div className="text-center py-12 text-muted-foreground">Loading analytics…</div>;
   if (isError)
@@ -360,23 +503,35 @@ function BookingAnalyticsTab() {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Partner-wise slot utilization — sorted by total bookings (trending first)
+        Partner-wise slot utilization — sorted by total bookings (trending first). Click any card to drill down.
       </p>
       <div className="space-y-3">
         {sorted.map((g) => {
           const pct = Math.round(g.occupancyRate * 100);
+          const isOpen = expandedId === g.facilityId;
           return (
-            <Card key={g.facilityId} className="border border-gray-300">
+            <Card
+              key={g.facilityId}
+              className={`border transition-all cursor-pointer ${isOpen ? "border-orange-400 shadow-md" : "border-gray-300 hover:border-gray-400"}`}
+              onClick={() => setExpandedId(isOpen ? null : g.facilityId)}
+            >
               <CardContent className="pt-4 space-y-2">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div>
                     <div className="font-semibold">{g.facilityName}</div>
-                    <div className="text-xs text-muted-foreground">{g.facilityType} · {g.city}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {g.facilityType === "GYM" ? "Gym" : g.facilityType === "YOGA" ? "Yoga" : "Club"} · {g.city}
+                    </div>
                   </div>
-                  <div className="flex gap-3 text-xs font-medium text-muted-foreground">
-                    <span className="text-primary font-bold">{g.totalBooked} booked</span>
-                    <span className="text-green-700">{g.totalAttended} attended</span>
-                    <span className="text-red-600">{g.totalCancelled} cancelled</span>
+                  <div className="flex items-center gap-3">
+                    <div className="flex gap-3 text-xs font-medium">
+                      <span className="text-orange-700 font-bold">{g.totalBooked} booked</span>
+                      <span className="text-green-700">{g.totalAttended} attended</span>
+                      <span className="text-red-600">{g.totalCancelled} cancelled</span>
+                    </div>
+                    <span className="text-gray-400 ml-1">
+                      {isOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                    </span>
                   </div>
                 </div>
                 <div className="space-y-1">
@@ -386,6 +541,7 @@ function BookingAnalyticsTab() {
                   </div>
                   <Progress value={pct} className="h-2" />
                 </div>
+                {isOpen && <FacilityDrillDownPanel facilityId={g.facilityId} />}
               </CardContent>
             </Card>
           );
