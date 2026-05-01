@@ -35,3 +35,9 @@ id = "TMqlxULK-oqCj3bm5SMFm"
 uri = "file://docs/DESIGN.md"
 type = "text"
 title = "FitBharat — Detailed Design Document"
+
+[[outputs]]
+id = "rvo3zyfng4tGgnJWFyD4X"
+uri = "file://fitbharat-full-code.tar.gz"
+type = "unspecified"
+title = "FitBharat — Full Source Code"
