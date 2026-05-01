@@ -82,9 +82,11 @@ router.post("/auth/otp/verify", async (req, res): Promise<void> => {
     return;
   }
 
-  const incomingDeviceId = parsed.data.deviceId?.trim() || null;
+  const incomingDeviceId     = parsed.data.deviceId?.trim() || null;
   const incomingReferralCode = parsed.data.referralCode?.trim().toUpperCase() || null;
-  const SUPER_ADMIN_PHONE = "9654946353";
+  const incomingLat          = parsed.data.lat ?? null;
+  const incomingLon          = parsed.data.lon ?? null;
+  const SUPER_ADMIN_PHONE    = "9654946353";
 
   let [user] = await db.select().from(usersTable).where(eq(usersTable.phone, phone));
 
@@ -126,9 +128,12 @@ router.post("/auth/otp/verify", async (req, res): Promise<void> => {
         fullName,
         isSuperAdmin,
         role,
-        deviceId: incomingDeviceId,
+        deviceId:     incomingDeviceId,
         referralCode,
         referredById: referrerId ?? undefined,
+        lastLoginLat: incomingLat,
+        lastLoginLon: incomingLon,
+        lastLoginAt:  new Date(),
       })
       .returning();
 
@@ -226,6 +231,19 @@ router.post("/auth/otp/verify", async (req, res): Promise<void> => {
         .where(eq(usersTable.id, user.id))
         .returning();
     }
+
+    // Always update last-login location + timestamp for returning users
+    const locationUpdate: Partial<typeof usersTable.$inferInsert> = {
+      lastLoginAt: new Date(),
+    };
+    if (incomingLat !== null) locationUpdate.lastLoginLat = incomingLat;
+    if (incomingLon !== null) locationUpdate.lastLoginLon = incomingLon;
+
+    [user] = await db
+      .update(usersTable)
+      .set(locationUpdate)
+      .where(eq(usersTable.id, user.id))
+      .returning();
   }
 
   const sid = await createSession(user.id);

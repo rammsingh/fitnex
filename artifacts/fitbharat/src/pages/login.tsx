@@ -30,9 +30,20 @@ export default function Login() {
   const [devOtp, setDevOtp] = useState<string | null>(null);
   const [referralCode, setReferralCode] = useState<string>("");
   const [referrerName, setReferrerName] = useState<string | null>(null);
+  const [loginCoords, setLoginCoords] = useState<{ lat: number; lon: number } | null>(null);
 
   const requestOtp = useRequestOtp();
   const verifyOtp = useVerifyOtp();
+
+  // Silently capture geolocation on mount — no prompt blocking, no error surfaced
+  useEffect(() => {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => setLoginCoords({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
+      () => { /* permission denied or unavailable — ignored silently */ },
+      { timeout: 8000, maximumAge: 60_000 },
+    );
+  }, []);
 
   // Pre-fetch referral code from URL on mount
   useEffect(() => {
@@ -88,9 +99,11 @@ export default function Login() {
         data: {
           phone,
           otp,
-          fullName: fullName || undefined,
+          fullName:     fullName || undefined,
           deviceId,
           referralCode: referralCode || undefined,
+          lat:          loginCoords?.lat,
+          lon:          loginCoords?.lon,
         },
       },
       {

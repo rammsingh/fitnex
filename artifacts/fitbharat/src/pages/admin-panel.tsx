@@ -62,6 +62,9 @@ interface UserRecord {
   role: string;
   isSuperAdmin: boolean;
   createdAt: string;
+  lastLoginAt:  string | null;
+  lastLoginLat: number | null;
+  lastLoginLon: number | null;
   balance: number | null;
   bonusBalance: number | null;
 }
@@ -448,6 +451,7 @@ function UserRegistryTab({ isSuperAdmin }: { isSuperAdmin: boolean }) {
               <th className="px-4 py-2 text-right">Balance</th>
               <th className="px-4 py-2 text-right">Bonus</th>
               <th className="px-4 py-2 text-left">Joined</th>
+              <th className="px-4 py-2 text-left">Last Login</th>
               {isSuperAdmin && <th className="px-4 py-2 text-left">Actions</th>}
             </tr>
           </thead>
@@ -479,6 +483,28 @@ function UserRegistryTab({ isSuperAdmin }: { isSuperAdmin: boolean }) {
                     </td>
                     <td className="px-4 py-2.5 text-xs text-muted-foreground">
                       {new Date(u.createdAt).toLocaleDateString("en-IN")}
+                    </td>
+                    <td className="px-4 py-2.5 text-xs text-muted-foreground">
+                      {u.lastLoginAt ? (
+                        <div className="space-y-0.5">
+                          <div>{new Date(u.lastLoginAt).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" })}</div>
+                          {u.lastLoginLat && u.lastLoginLon ? (
+                            <a
+                              href={`https://maps.google.com/?q=${u.lastLoginLat},${u.lastLoginLon}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-blue-500 hover:underline font-mono"
+                              title={`${u.lastLoginLat.toFixed(4)}, ${u.lastLoginLon.toFixed(4)}`}
+                            >
+                              📍 {u.lastLoginLat.toFixed(3)}, {u.lastLoginLon.toFixed(3)}
+                            </a>
+                          ) : (
+                            <span className="text-gray-300">no coords</span>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-gray-300">—</span>
+                      )}
                     </td>
                     {isSuperAdmin && (
                       <td className="px-4 py-2.5">

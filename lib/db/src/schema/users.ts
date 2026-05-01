@@ -1,4 +1,4 @@
-import { pgTable, text, uuid, timestamp, boolean } from "drizzle-orm/pg-core";
+import { pgTable, text, uuid, timestamp, boolean, doublePrecision } from "drizzle-orm/pg-core";
 
 export const usersTable = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -12,6 +12,10 @@ export const usersTable = pgTable("users", {
   // Referral
   referralCode: text("referral_code").unique(),
   referredById: uuid("referred_by_id"),
+  // Location tracking
+  lastLoginLat: doublePrecision("last_login_lat"),
+  lastLoginLon: doublePrecision("last_login_lon"),
+  lastLoginAt:  timestamp("last_login_at", { withTimezone: true }),
 });
 
 export type User = typeof usersTable.$inferSelect;

@@ -24,6 +24,9 @@ router.get("/admin-panel/users", requireAuth, requireAdmin, async (req, res): Pr
         role:         usersTable.role,
         isSuperAdmin: usersTable.isSuperAdmin,
         createdAt:    usersTable.createdAt,
+        lastLoginAt:  usersTable.lastLoginAt,
+        lastLoginLat: usersTable.lastLoginLat,
+        lastLoginLon: usersTable.lastLoginLon,
         balance:      walletsTable.balance,
         bonusBalance: walletsTable.bonusBalance,
       })
