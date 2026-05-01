@@ -35,7 +35,13 @@ router.post("/wallet/topup", requireAuth, async (req, res): Promise<void> => {
     return;
   }
   const userId = req.user!.id;
-  const amount = parsed.data.amountInr;
+  const amountInr = parsed.data.amountInr;
+  const credits = Math.floor(amountInr / 10); // ₹10 = 1 Bharat Credit
+
+  if (credits < 1) {
+    res.status(400).json({ error: "Minimum top-up is ₹10 (= 1 Credit)" });
+    return;
+  }
 
   const result = await db.transaction(async (tx) => {
     const [wallet] = await tx
@@ -44,19 +50,19 @@ router.post("/wallet/topup", requireAuth, async (req, res): Promise<void> => {
       .where(eq(walletsTable.userId, userId))
       .for("update");
 
-    const newBalance = (wallet?.balance ?? 0) + amount;
+    const newBalance = (wallet?.balance ?? 0) + credits;
     if (wallet) {
       await tx.update(walletsTable).set({ balance: newBalance }).where(eq(walletsTable.userId, userId));
     } else {
-      await tx.insert(walletsTable).values({ userId, balance: amount, bonusBalance: 0 });
+      await tx.insert(walletsTable).values({ userId, balance: credits, bonusBalance: 0 });
     }
     const totalAfter = newBalance + (wallet?.bonusBalance ?? 0);
     await tx.insert(creditLedgerTable).values({
       userId,
-      amount,
+      amount: credits,
       type: "TOPUP",
       balanceAfter: totalAfter,
-      description: `Top-up of ₹${amount}`,
+      description: `Top-up of ₹${amountInr} = ${credits} Credits`,
     });
     return { balance: newBalance, bonusBalance: wallet?.bonusBalance ?? 0 };
   });

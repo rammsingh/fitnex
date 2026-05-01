@@ -45,8 +45,8 @@ function formatCredits(n: number) {
 }
 
 function formatINR(credits: number) {
-  // 1 INR = 1 credit (per spec)
-  return `₹${credits.toLocaleString("en-IN")}`;
+  // ₹10 = 1 credit
+  return `₹${(credits * 10).toLocaleString("en-IN")}`;
 }
 
 function MonthlyBars({
@@ -133,7 +133,7 @@ function RequestPayoutDialog({ available }: { available: number }) {
         <DialogHeader>
           <DialogTitle>Request a payout</DialogTitle>
           <DialogDescription>
-            Move credits from your earnings into your bank account. 1 credit = ₹1.
+            Move credits from your earnings into your bank account. 1 credit = ₹10.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3 py-2">

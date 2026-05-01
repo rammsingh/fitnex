@@ -21,13 +21,13 @@ export default function WalletPage() {
   const topup = useTopupWallet();
 
   const handleTopup = (amount: number) => {
-    if (amount < 1) return;
-    
+    if (amount < 10) return;
+    const credits = Math.floor(amount / 10);
     topup.mutate({ data: { amountInr: amount } }, {
       onSuccess: () => {
         toast({
           title: "Wallet Topped Up",
-          description: `Successfully added ${amount} credits to your wallet.`,
+          description: `₹${amount} added → ${credits} Bharat Credit${credits !== 1 ? "s" : ""}.`,
         });
         setCustomAmount("");
         queryClient.invalidateQueries({ queryKey: getGetWalletQueryKey() });
@@ -122,11 +122,12 @@ export default function WalletPage() {
                   <Button 
                     key={amount} 
                     variant="outline" 
-                    className="font-bold border-2 hover:border-primary hover:text-primary"
+                    className="font-bold border-2 hover:border-primary hover:text-primary flex flex-col h-auto py-2"
                     onClick={() => handleTopup(amount)}
                     disabled={topup.isPending}
                   >
-                    +₹{amount}
+                    <span>+₹{amount}</span>
+                    <span className="text-xs font-normal text-muted-foreground">{Math.floor(amount / 10)} Credits</span>
                   </Button>
                 ))}
               </div>
@@ -136,7 +137,7 @@ export default function WalletPage() {
                   <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">₹</span>
                   <Input 
                     type="number" 
-                    placeholder="Custom" 
+                    placeholder="Min ₹10" 
                     value={customAmount}
                     onChange={(e) => setCustomAmount(e.target.value)}
                     className="pl-8 font-bold"
@@ -144,13 +145,18 @@ export default function WalletPage() {
                 </div>
                 <Button 
                   onClick={() => handleTopup(Number(customAmount))}
-                  disabled={!customAmount || Number(customAmount) < 1 || topup.isPending}
+                  disabled={!customAmount || Number(customAmount) < 10 || topup.isPending}
                   className="font-bold w-24"
                 >
                   {topup.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Add"}
                 </Button>
               </div>
-              <p className="text-xs text-muted-foreground text-center">1 INR = 1 Bharat Credit</p>
+              {customAmount && Number(customAmount) >= 10 && (
+                <p className="text-xs text-center text-primary font-medium">
+                  ₹{customAmount} = {Math.floor(Number(customAmount) / 10)} Bharat Credits
+                </p>
+              )}
+              <p className="text-xs text-muted-foreground text-center">₹10 = 1 Bharat Credit</p>
             </CardContent>
           </Card>
         </div>

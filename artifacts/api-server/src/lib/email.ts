@@ -76,7 +76,7 @@ export async function sendInviteEmail(lead: LeadInfo): Promise<void> {
 
     <div class="highlight">
       <strong>💡 What is the Bharat Credit model?</strong><br>
-      Users buy Bharat Credits (₹1 = 1 Credit) once and spend them across any partner facility. No monthly contracts, no app friction — just walk in and check in.
+      Users buy Bharat Credits (₹10 = 1 Credit) once and spend them across any partner facility. No monthly contracts, no app friction — just walk in and check in.
     </div>
 
     <p><strong>Why partner with us?</strong></p>

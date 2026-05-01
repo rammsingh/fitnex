@@ -261,13 +261,14 @@ router.get(
       ledger.map((r) => [r.type, Math.abs(Number(r.total ?? 0))]),
     );
 
+    const creditsSold = byType["TOPUP"] ?? 0;
     res.json({
-      creditsSold:     byType["TOPUP"]    ?? 0,
+      creditsSold,
       creditsRealized: byType["BOOKING"]  ?? 0,
       creditsRefunded: byType["REFUND"]   ?? 0,
       creditsBonus:    byType["BONUS"]    ?? 0,
       totalUsers:      Number(userCount[0]?.c ?? 0),
-      totalRevenue:    byType["TOPUP"]    ?? 0,
+      totalRevenue:    creditsSold * 10,  // ₹10 = 1 Credit
     });
   },
 );

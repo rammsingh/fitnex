@@ -33,6 +33,7 @@ router.get("/admin-panel/platform-stats", requireAuth, async (_req, res): Promis
     totalBookings: Number(bookingCount[0]?.value ?? 0),
     totalFacilities: Number(facilityCount[0]?.value ?? 0),
     conversionRate: creditsSold > 0 ? Math.round((creditsRealized / creditsSold) * 100) / 100 : 0,
+    grossGmvInr: creditsSold * 10, // ₹10 = 1 Credit
   });
 });
 

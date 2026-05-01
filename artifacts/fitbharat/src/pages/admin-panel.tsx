@@ -38,6 +38,7 @@ interface PlatformStats {
   totalBookings: number;
   totalFacilities: number;
   conversionRate: number;
+  grossGmvInr: number;
 }
 
 interface FinancialReport {
@@ -978,7 +979,7 @@ function FinancialReportTab({ onNavigate }: { onNavigate: (tab: TabId) => void }
           icon={IndianRupee}
           label="Gross GMV (₹)"
           value={isLoading ? "—" : `₹${fmt(data?.totalRevenue ?? 0)}`}
-          sub="1 credit = ₹1"
+          sub="1 credit = ₹10"
           accent="#9E9E9E"
           onClick={() => toggle("gmv")}
         />
@@ -1070,7 +1071,7 @@ function OverviewTab({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
             <StatCard icon={RotateCcw}   label="Refunded"       value={isLoading ? "—" : (data?.creditsRefunded ?? 0).toLocaleString("en-IN")} sub="from cancellations" accent="#9E9E9E" onClick={() => onNavigate("finance")} />
             <StatCard icon={Gift}        label="Bonus Credits"   value={isLoading ? "—" : (data?.creditsBonus ?? 0).toLocaleString("en-IN")}    sub="promo & welcome"    accent="#9E9E9E" onClick={() => onNavigate("finance")} />
             <StatCard icon={TrendingUp}  label="Conversion"      value={isLoading ? "—" : `${Math.round((data?.conversionRate ?? 0) * 100)}%`}  sub="sold → realized"    accent="#9E9E9E" onClick={() => onNavigate("finance")} />
-            <StatCard icon={IndianRupee} label="Gross GMV (₹)"   value={isLoading ? "—" : `₹${(data?.creditsSold ?? 0).toLocaleString("en-IN")}`} sub="1 credit = ₹1"  accent="#9E9E9E" onClick={() => onNavigate("finance")} />
+            <StatCard icon={IndianRupee} label="Gross GMV (₹)"   value={isLoading ? "—" : `₹${(data?.grossGmvInr ?? 0).toLocaleString("en-IN")}`} sub="1 credit = ₹10"  accent="#9E9E9E" onClick={() => onNavigate("finance")} />
           </div>
         </div>
       </section>
