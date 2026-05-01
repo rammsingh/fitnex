@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import { useParams, useLocation } from "wouter";
-import { useGetBooking, useGetCheckinCode, useCancelBooking, getGetWalletQueryKey, getGetLedgerQueryKey, getListBookingsQueryKey, getGetMeQueryKey, getGetBookingSummaryQueryKey, getGetBookingQueryKey } from "@workspace/api-client-react";
+import { useGetBooking, useGetCheckinCode, useCancelBooking, getGetWalletQueryKey, getGetLedgerQueryKey, getListBookingsQueryKey, getGetMeQueryKey, getGetBookingSummaryQueryKey, getGetBookingQueryKey, getGetCheckinCodeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,7 @@ export default function BookingDetail() {
   const [countdown, setCountdown] = useState<number | null>(null);
   
   const { data: booking, isLoading } = useGetBooking(id || "", {
-    query: { enabled: !!id }
+    query: { queryKey: getGetBookingQueryKey(id || ""), enabled: !!id }
   });
 
   const startTime = booking ? parseISO(booking.slot.startTime) : new Date();
@@ -33,6 +33,7 @@ export default function BookingDetail() {
 
   const { data: checkinCode } = useGetCheckinCode(id || "", {
     query: { 
+      queryKey: getGetCheckinCodeQueryKey(id || ""),
       enabled: !!id && shouldShowQr,
       refetchInterval: 5000, // Poll every 5s for rotation
     }
@@ -70,7 +71,7 @@ export default function BookingDetail() {
   }, [checkinCode?.expiresAt]);
 
   const handleCancel = () => {
-    cancelBooking.mutate(undefined, {
+    cancelBooking.mutate({ id: id! }, {
       onSuccess: () => {
         toast({
           title: "Booking Cancelled",
@@ -266,7 +267,7 @@ export default function BookingDetail() {
                   <div>
                     <p className="text-sm text-muted-foreground mb-1 uppercase tracking-wider font-bold">Or enter code at desk</p>
                     <div className="text-4xl font-mono font-bold tracking-widest text-primary bg-background py-3 rounded-xl border">
-                      {checkinCode.code}
+                      {checkinCode?.code}
                     </div>
                   </div>
                   

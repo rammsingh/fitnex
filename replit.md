@@ -66,15 +66,19 @@ Full-stack fitness aggregator MVP. Users buy "Bharat Credits" (1 INR = 1 credit)
 
 ## Frontend Pages (/artifacts/fitbharat/src/pages/)
 
-| Route | Page |
-|---|---|
-| /login | Phone + OTP sign-in |
-| / | Map discovery (Leaflet) with GYM/YOGA filter |
-| /facility/:id | Detail + slot booking |
-| /wallet | Balance, top-up, ledger |
-| /bookings | List with status filters + summary stats |
-| /bookings/:id | Detail + rotating QR check-in + cancel |
-| /admin | Partner dashboard (tabs: Facilities & Slots / Earnings & Payouts) |
+| Route | Page | Role |
+|---|---|---|
+| /login | Phone + OTP sign-in | Public |
+| / | Map discovery (Leaflet) with GYM/YOGA/CLUB filter | All |
+| /facility/:id | Detail + slot booking | All |
+| /wallet | Balance, top-up, ledger | All |
+| /bookings | List with status filters + summary stats | All |
+| /bookings/:id | Detail + rotating QR check-in + cancel | All |
+| /partner | Partner QR check-in desk (scan/manual entry) | PARTNER, ADMIN |
+| /admin | Partner Hub — facility management, slots, earnings | PARTNER, ADMIN |
+| /admin-panel | Super Admin Control Tower — platform stats, user/facility CRUD | ADMIN |
+| /marketing | Marketing Hub — OSM pincode discovery, lead management, invite flow, promo codes | MARKETING, ADMIN |
+| /partner-register | Public partner self-registration (no auth) | Public |
 
 ## Notification Events
 
@@ -95,6 +99,33 @@ pnpm --filter @workspace/api-server run typecheck
 pnpm --filter @workspace/fitbharat run typecheck
 pnpm --filter @workspace/scripts exec tsx src/seedFitBharat.ts  # Seed DB
 ```
+
+## Leads & Marketing Routes
+
+- `GET /leads?pincode&type&status` — list leads (ADMIN/MARKETING)
+- `POST /leads` — create lead (ADMIN/MARKETING); `createdBy` = `req.user.id`
+- `POST /leads/:id/invite` — send invite email; returns 400 if no contactEmail
+- `POST /partner-register` — public self-registration; triggers sales alert email
+
+## OSM Pincode Discovery
+
+Client-side only (no backend). Two-step:
+1. Nominatim geocodes pincode → lat/lon
+2. Overpass queries gyms/yoga/clubs within 5km radius
+"Add as Lead" pre-fills `AddLeadDialog` from OSM data.
+
+## Bug Fixes (v1.1 → post-testing)
+
+| Bug | Location | Fix |
+|---|---|---|
+| `req.session.user?.id` should be `req.user?.id` | `leads.ts` POST | Changed to `req.user?.id` |
+| `req.params.id` type `string\|string[]` passed to Drizzle `eq()` | `leads.ts` invite + register | Normalized with `Array.isArray` guard |
+| Missing contactEmail guard before `sendInviteEmail` | `leads.ts` invite | Returns 400 with clear message if no email |
+| `secure: false` hardcoded on session cookie | `session.ts` | Changed to `process.env.NODE_ENV === "production"` |
+| `cancelBooking.mutate(undefined)` — no booking ID passed | `booking-detail.tsx` | Fixed to `mutate({ id: id! })` — cancellation was broken |
+| Missing `queryKey` in `UseQueryOptions` (7 locations) | App.tsx, booking-detail, facility, home, marketing | Added correct queryKey from generated key getters |
+| `AdminFacility[]` typed as `{}` via `NonNullable<ReturnType<…>["data"]>` | `admin.tsx` | Changed prop type to explicit `AdminFacility[]` |
+| Standalone "Add Lead" buttons didn't clear prefill state | `marketing.tsx` | Added `setPrefill(undefined)` before `setAddOpen(true)` |
 
 ## Business Rules
 

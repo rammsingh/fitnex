@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link } from "wouter";
-import { useSearchFacilities, useGetFacilityStats, useGetFeaturedFacilities } from "@workspace/api-client-react";
+import { useSearchFacilities, useGetFacilityStats, useGetFeaturedFacilities, getSearchFacilitiesQueryKey } from "@workspace/api-client-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -82,9 +82,10 @@ export default function Home() {
   const queryLat = location?.lat ?? 12.9716;
   const queryLon = location?.lon ?? 77.5946;
 
+  const searchParams = { lat: queryLat, lon: queryLon, radiusKm: 5, type: filterType, name: nameSearch || undefined };
   const { data: facilities, isLoading: isLoadingFacilities } = useSearchFacilities(
-    { lat: queryLat, lon: queryLon, radiusKm: 5, type: filterType, name: nameSearch || undefined },
-    { query: { enabled: !!location } }
+    searchParams,
+    { query: { queryKey: getSearchFacilitiesQueryKey(searchParams), enabled: !!location } }
   );
 
   const { data: featured } = useGetFeaturedFacilities();

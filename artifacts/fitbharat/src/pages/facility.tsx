@@ -1,5 +1,5 @@
 import { useParams, useLocation } from "wouter";
-import { useGetFacility, useReserveBooking, getGetWalletQueryKey, getGetLedgerQueryKey, getListBookingsQueryKey, getGetMeQueryKey, getGetBookingSummaryQueryKey } from "@workspace/api-client-react";
+import { useGetFacility, useReserveBooking, getGetWalletQueryKey, getGetLedgerQueryKey, getListBookingsQueryKey, getGetMeQueryKey, getGetBookingSummaryQueryKey, getGetFacilityQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +15,7 @@ export default function FacilityDetail() {
   const queryClient = useQueryClient();
   
   const { data, isLoading } = useGetFacility(id || "", {
-    query: { enabled: !!id }
+    query: { queryKey: getGetFacilityQueryKey(id || ""), enabled: !!id }
   });
 
   const reserveBooking = useReserveBooking();

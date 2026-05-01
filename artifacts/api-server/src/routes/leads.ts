@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, and } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db, leadsTable } from "@workspace/db";
 import { requireRole } from "../middlewares/session";
 import { sendInviteEmail, sendSalesAlert } from "../lib/email";
@@ -45,7 +45,7 @@ router.post("/leads", isAdminOrMarketing, async (req, res): Promise<void> => {
     .insert(leadsTable)
     .values({
       ...parsed.data,
-      createdBy: req.session.user?.id,
+      createdBy: req.user?.id,
     })
     .returning();
 
@@ -54,11 +54,20 @@ router.post("/leads", isAdminOrMarketing, async (req, res): Promise<void> => {
 
 // ── Send marketing invite email to a lead ────────────────────────────────────
 router.post("/leads/:id/invite", isAdminOrMarketing, async (req, res): Promise<void> => {
-  const { id } = req.params;
+  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  if (!id) {
+    res.status(400).json({ error: "Missing lead id" });
+    return;
+  }
 
   const [lead] = await db.select().from(leadsTable).where(eq(leadsTable.id, id));
   if (!lead) {
     res.status(404).json({ error: "Lead not found" });
+    return;
+  }
+
+  if (!lead.contactEmail) {
+    res.status(400).json({ error: "Lead has no contact email — add an email address before sending an invite" });
     return;
   }
 
@@ -105,15 +114,14 @@ router.post("/partner-register", async (req, res): Promise<void> => {
 
   const { facilityName, ownerName, email, phone, type, address, city, pincode, refLeadId } = parsed.data;
 
-  // Send sales alert email
   await sendSalesAlert({ facilityName, ownerName, email, phone, type, address, city, pincode, refLeadId });
 
-  // If we have a ref lead, mark it as REGISTERED
   if (refLeadId) {
+    const refId = Array.isArray(refLeadId) ? refLeadId[0] : refLeadId;
     await db
       .update(leadsTable)
       .set({ status: "REGISTERED", registeredAt: new Date() })
-      .where(eq(leadsTable.id, refLeadId));
+      .where(eq(leadsTable.id, refId));
   }
 
   res.json({ ok: true });

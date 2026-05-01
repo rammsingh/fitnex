@@ -11,6 +11,7 @@ import {
   useDeleteSlot,
   getListMyFacilitiesQueryKey,
   getListFacilitySlotsQueryKey,
+  type AdminFacility,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -627,7 +628,7 @@ function FacilitiesContent({
   setExpanded,
 }: {
   facilitiesQuery: ReturnType<typeof useListMyFacilities>;
-  facilities: NonNullable<ReturnType<typeof useListMyFacilities>["data"]>;
+  facilities: AdminFacility[];
   expanded: string | null;
   setExpanded: (v: string | null) => void;
 }) {

@@ -488,13 +488,14 @@ function LeadDiscovery() {
 
   const inviteLead = useInviteLead();
 
+  const leadsParams = {
+    pincode: pincode || undefined,
+    type: typeFilter !== "ALL" ? typeFilter as "GYM" | "YOGA" | "CLUB" : undefined,
+    status: statusFilter !== "ALL" ? statusFilter as "DISCOVERED" | "INVITED" | "REGISTERED" : undefined,
+  };
   const { data: leads = [], isLoading } = useGetLeads(
-    {
-      pincode: pincode || undefined,
-      type: typeFilter !== "ALL" ? typeFilter as "GYM" | "YOGA" | "CLUB" : undefined,
-      status: statusFilter !== "ALL" ? statusFilter as "DISCOVERED" | "INVITED" | "REGISTERED" : undefined,
-    },
-    { query: { refetchOnWindowFocus: false } }
+    leadsParams,
+    { query: { queryKey: getGetLeadsQueryKey(leadsParams), refetchOnWindowFocus: false } }
   );
 
   const handleInvite = (id: string) => {
@@ -588,7 +589,7 @@ function LeadDiscovery() {
           </Select>
         </div>
         <Button
-          onClick={() => setAddOpen(true)}
+          onClick={() => { setPrefill(undefined); setAddOpen(true); }}
           className="bg-yellow-500 hover:bg-yellow-600 text-yellow-950 h-9"
         >
           <UserPlus className="w-4 h-4 mr-1.5" />
@@ -608,7 +609,7 @@ function LeadDiscovery() {
             <Building2 className="w-10 h-10 mx-auto mb-3 text-yellow-400" />
             <p className="font-medium">No leads found</p>
             <p className="text-sm mt-1">Add a facility lead or adjust your filters.</p>
-            <Button onClick={() => setAddOpen(true)} className="mt-4 bg-yellow-500 hover:bg-yellow-600 text-yellow-950" size="sm">
+            <Button onClick={() => { setPrefill(undefined); setAddOpen(true); }} className="mt-4 bg-yellow-500 hover:bg-yellow-600 text-yellow-950" size="sm">
               <Plus className="w-4 h-4 mr-1" /> Add First Lead
             </Button>
           </CardContent>

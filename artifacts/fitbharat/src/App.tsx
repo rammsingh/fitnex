@@ -26,6 +26,7 @@ function ProtectedRoute({ component: Component, ...rest }: any) {
   const [location, setLocation] = useLocation();
   const { data, isLoading, isError } = useGetMe({
     query: {
+      queryKey: getGetMeQueryKey(),
       retry: false,
     }
   });
