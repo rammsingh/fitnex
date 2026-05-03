@@ -452,4 +452,98 @@ router.get("/audit/export.csv", requireSuperAdmin, async (_req, res): Promise<vo
   }
 });
 
+// ── Super-Admin: Settle a partner payout (deducts from admin wallet) ─────────
+router.post("/audit/settle-partner", requireSuperAdmin, async (req, res): Promise<void> => {
+  const { partnerUserId, amountCredits } = req.body as {
+    partnerUserId?: string;
+    amountCredits?: number;
+  };
+
+  if (!partnerUserId || typeof partnerUserId !== "string") {
+    res.status(400).json({ error: "partnerUserId is required" });
+    return;
+  }
+  if (!amountCredits || typeof amountCredits !== "number" || amountCredits < 1) {
+    res.status(400).json({ error: "amountCredits must be a positive integer" });
+    return;
+  }
+
+  const adminUserId = req.user!.id;
+
+  try {
+    // Verify the partner exists
+    const [partner] = await db
+      .select({ id: usersTable.id, fullName: usersTable.fullName })
+      .from(usersTable)
+      .where(eq(usersTable.id, partnerUserId));
+    if (!partner) {
+      res.status(404).json({ error: "Partner not found" });
+      return;
+    }
+
+    const reference = `UTR${Date.now().toString().slice(-10)}`;
+
+    await db.transaction(async (tx) => {
+      // Lock admin wallet for update
+      const [adminWallet] = await tx
+        .select()
+        .from(walletsTable)
+        .where(eq(walletsTable.userId, adminUserId))
+        .for("update");
+
+      const currentBalance = adminWallet?.balance ?? 0;
+      if (currentBalance < amountCredits) {
+        throw new Error(`Insufficient admin credits. Have ${currentBalance}, need ${amountCredits}.`);
+      }
+
+      const newAdminBalance = currentBalance - amountCredits;
+
+      // Deduct from admin wallet
+      if (adminWallet) {
+        await tx
+          .update(walletsTable)
+          .set({ balance: newAdminBalance })
+          .where(eq(walletsTable.userId, adminUserId));
+      } else {
+        await tx.insert(walletsTable).values({ userId: adminUserId, balance: 0, bonusBalance: 0 });
+      }
+
+      // Record ledger entry for the admin (debit)
+      await tx.insert(creditLedgerTable).values({
+        userId: adminUserId,
+        amount: -amountCredits,
+        type: "PARTNER_PAYOUT",
+        balanceAfter: newAdminBalance + (adminWallet?.bonusBalance ?? 0),
+        description: `Partner payout to ${partner.fullName} (ref: ${reference})`,
+        refId: partnerUserId,
+        counterparty: "PARTNER_WALLET",
+      });
+
+      // Create a PAID payout record for the partner
+      await tx.insert(payoutsTable).values({
+        ownerId: partnerUserId,
+        amountCredits,
+        status: "PAID",
+        reference,
+        paidAt: new Date(),
+      });
+    });
+
+    // Notify the partner (fire-and-forget)
+    const { createNotification } = await import("../lib/notify");
+    createNotification({
+      userId: partnerUserId,
+      type: "PAYOUT_PAID",
+      title: "Payout settled",
+      body: `₹${(amountCredits * INR_PER_CREDIT).toLocaleString("en-IN")} has been credited to your account (ref: ${reference}).`,
+      metadata: { amountCredits, reference },
+    }).catch(() => {});
+
+    res.json({ ok: true, reference, amountCredits });
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "Failed to settle payout";
+    res.status(400).json({ error: msg });
+  }
+});
+
 export default router;

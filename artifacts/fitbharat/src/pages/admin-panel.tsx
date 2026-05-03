@@ -1362,9 +1362,52 @@ const LEDGER_TYPE_COLOR: Record<string, string> = {
 function fmt(n: number) { return `₹${n.toLocaleString("en-IN")}`; }
 function fmtCr(n: number) { return `${n.toLocaleString("en-IN")} Cr`; }
 
+type PayDialog = { open: boolean; partner: PartnerSettlement | null; amount: string; error: string };
+
 function FinancialAuditTab() {
   const [ledgerPage, setLedgerPage] = useState(1);
   const [showReferrees, setShowReferrees] = useState<string | null>(null);
+  const [payDialog, setPayDialog] = useState<PayDialog>({ open: false, partner: null, amount: "", error: "" });
+  const queryClient = useQueryClient();
+
+  const settlePartnerMutation = useMutation({
+    mutationFn: (body: { partnerUserId: string; amountCredits: number }) =>
+      fetch("/api/audit/settle-partner", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }).then(async (r) => {
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error ?? "Failed to settle payout");
+        return data;
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["audit-settlements"] });
+      queryClient.invalidateQueries({ queryKey: ["audit-summary"] });
+      queryClient.invalidateQueries({ queryKey: ["me"] });
+      setPayDialog({ open: false, partner: null, amount: "", error: "" });
+    },
+    onError: (err: Error) => {
+      setPayDialog((d) => ({ ...d, error: err.message }));
+    },
+  });
+
+  function openPayDialog(s: PartnerSettlement) {
+    setPayDialog({ open: true, partner: s, amount: String(s.pendingCredits), error: "" });
+  }
+  function closePayDialog() {
+    if (settlePartnerMutation.isPending) return;
+    setPayDialog({ open: false, partner: null, amount: "", error: "" });
+  }
+  function submitPay() {
+    if (!payDialog.partner) return;
+    const credits = parseInt(payDialog.amount, 10);
+    if (!credits || credits < 1) {
+      setPayDialog((d) => ({ ...d, error: "Enter a valid credit amount (≥ 1)" }));
+      return;
+    }
+    settlePartnerMutation.mutate({ partnerUserId: payDialog.partner.userId, amountCredits: credits });
+  }
 
   const { data: summary, isLoading: summaryLoading } = useQuery<AuditSummary>({
     queryKey: ["audit-summary"],
@@ -1495,6 +1538,77 @@ function FinancialAuditTab() {
         </>
       ) : null}
 
+      {/* Pay Partner Dialog */}
+      {payDialog.open && payDialog.partner && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-6 space-y-5">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold flex items-center gap-2">
+                <IndianRupee className="w-4 h-4 text-green-600" />
+                Pay Partner
+              </h3>
+              <button onClick={closePayDialog} className="text-muted-foreground hover:text-foreground">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="bg-muted/40 rounded-lg p-3 space-y-1 text-sm">
+              <p className="font-semibold text-base">{payDialog.partner.fullName}</p>
+              <p className="text-muted-foreground">{payDialog.partner.phone}</p>
+              <div className="flex items-center justify-between pt-1 border-t mt-2">
+                <span className="text-muted-foreground">Pending payable</span>
+                <span className="font-bold text-amber-600">{fmt(payDialog.partner.pendingInr)} ({payDialog.partner.pendingCredits} Cr)</span>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Credits to pay</label>
+              <Input
+                type="number"
+                min={1}
+                max={payDialog.partner.pendingCredits}
+                value={payDialog.amount}
+                onChange={(e) => setPayDialog((d) => ({ ...d, amount: e.target.value, error: "" }))}
+                placeholder="Enter credits"
+                disabled={settlePartnerMutation.isPending}
+              />
+              {payDialog.amount && parseInt(payDialog.amount, 10) > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  = {fmt(parseInt(payDialog.amount, 10) * 10)} (₹10 per credit) — will be deducted from your wallet
+                </p>
+              )}
+              {payDialog.error && (
+                <p className="text-xs text-red-600 flex items-center gap-1">
+                  <AlertCircle className="w-3 h-3" />{payDialog.error}
+                </p>
+              )}
+            </div>
+
+            <div className="flex gap-3 pt-1">
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={closePayDialog}
+                disabled={settlePartnerMutation.isPending}
+              >
+                Cancel
+              </Button>
+              <Button
+                className="flex-1 bg-green-600 hover:bg-green-700 text-white"
+                onClick={submitPay}
+                disabled={settlePartnerMutation.isPending || !payDialog.amount}
+              >
+                {settlePartnerMutation.isPending ? (
+                  <><Loader2 className="w-4 h-4 animate-spin mr-1" />Paying…</>
+                ) : (
+                  <><Check className="w-4 h-4 mr-1" />Confirm Pay</>
+                )}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Partner Settlement Table */}
       <Card>
         <CardHeader className="pb-3">
@@ -1520,6 +1634,7 @@ function FinancialAuditTab() {
                     <th className="px-4 py-3 text-right font-semibold text-green-700">Net Payable (₹)</th>
                     <th className="px-4 py-3 text-right font-semibold">Paid Out</th>
                     <th className="px-4 py-3 text-right font-semibold text-amber-600">Pending</th>
+                    <th className="px-4 py-3 text-center font-semibold">Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1537,6 +1652,20 @@ function FinancialAuditTab() {
                       <td className="px-4 py-3 text-right font-bold text-green-700 tabular-nums">{fmt(s.netPayableInr)}</td>
                       <td className="px-4 py-3 text-right tabular-nums">{fmt(s.paidOutInr)}</td>
                       <td className="px-4 py-3 text-right text-amber-600 tabular-nums">{fmt(s.pendingInr)}</td>
+                      <td className="px-4 py-3 text-center">
+                        {s.pendingCredits > 0 ? (
+                          <button
+                            onClick={() => openPayDialog(s)}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg text-xs font-semibold transition-colors"
+                          >
+                            <IndianRupee className="w-3 h-3" />Pay
+                          </button>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-3 py-1.5 bg-green-50 text-green-700 rounded-lg text-xs font-semibold">
+                            <Check className="w-3 h-3" />Settled
+                          </span>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -1549,6 +1678,7 @@ function FinancialAuditTab() {
                     <td className="px-4 py-3 text-right text-green-700 tabular-nums">{fmt(settlements.reduce((s, r) => s + r.netPayableInr, 0))}</td>
                     <td className="px-4 py-3 text-right tabular-nums">{fmt(settlements.reduce((s, r) => s + r.paidOutInr, 0))}</td>
                     <td className="px-4 py-3 text-right text-amber-600 tabular-nums">{fmt(settlements.reduce((s, r) => s + r.pendingInr, 0))}</td>
+                    <td />
                   </tr>
                 </tfoot>
               </table>
