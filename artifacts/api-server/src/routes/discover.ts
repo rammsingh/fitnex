@@ -85,7 +85,7 @@ router.get("/discover/near", async (req, res): Promise<void> => {
  * Body: { to, facilityName, facilityAddress?, ownerName?, city? }
  */
 router.post("/discover/promo-email", requireAuth, async (req, res): Promise<void> => {
-  const { to, facilityName, facilityAddress, ownerName, city } = req.body ?? {};
+  const { to, facilityName, facilityAddress, ownerName, city, subject, body } = req.body ?? {};
 
   if (!to || !facilityName) {
     res.status(400).json({ error: "to and facilityName are required" });
@@ -98,7 +98,11 @@ router.post("/discover/promo-email", requireAuth, async (req, res): Promise<void
   }
 
   try {
-    await sendPromoEmail({ to, facilityName, facilityAddress, ownerName, city });
+    await sendPromoEmail({
+      to, facilityName, facilityAddress, ownerName, city,
+      customSubject: subject ?? undefined,
+      customBody: body ?? undefined,
+    });
     res.json({ ok: true, sent: 1, to });
   } catch (err) {
     req.log.error({ err }, "promo-email send error");
@@ -112,8 +116,10 @@ router.post("/discover/promo-email", requireAuth, async (req, res): Promise<void
  * Body: { items: Array<{ to, facilityName, facilityAddress?, ownerName?, city? }> }
  */
 router.post("/discover/promo-bulk-email", requireAuth, async (req, res): Promise<void> => {
-  const items: Array<{ to: string; facilityName: string; facilityAddress?: string; ownerName?: string; city?: string }> =
+  const items: Array<{ to: string; facilityName: string; facilityAddress?: string; ownerName?: string; city?: string; body?: string }> =
     req.body?.items ?? [];
+  const sharedSubject: string | undefined = req.body?.subject ?? undefined;
+  const sharedBody: string | undefined = req.body?.body ?? undefined;
 
   if (!Array.isArray(items) || items.length === 0) {
     res.status(400).json({ error: "items array is required and must not be empty" });
@@ -143,6 +149,8 @@ router.post("/discover/promo-bulk-email", requireAuth, async (req, res): Promise
         facilityAddress: item.facilityAddress,
         ownerName:       item.ownerName,
         city:            item.city,
+        customSubject:   sharedSubject,
+        customBody:      item.body ?? sharedBody,
       });
       results.push({ to: item.to, facilityName: item.facilityName, ok: true });
     } catch {

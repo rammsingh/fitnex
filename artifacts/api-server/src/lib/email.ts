@@ -126,6 +126,8 @@ export interface PromoEmailInfo {
   ownerName?: string;
   city?: string;
   refId?: string;
+  customSubject?: string;
+  customBody?: string;
 }
 
 export async function sendPromoEmail(info: PromoEmailInfo): Promise<void> {
@@ -215,10 +217,48 @@ export async function sendPromoEmail(info: PromoEmailInfo): Promise<void> {
 </body>
 </html>`;
 
+  const bodyHtml = info.customBody
+    ? (() => {
+        const isHtml = /<[a-z][\s\S]*>/i.test(info.customBody!);
+        const content = isHtml
+          ? info.customBody!
+          : info.customBody!.split("\n\n").map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("\n");
+        return `<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><style>
+  body { font-family: Arial, sans-serif; color: #222; background: #f9f9f9; padding: 0; margin: 0; }
+  .container { max-width: 600px; margin: 32px auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 16px rgba(0,0,0,0.08); }
+  .header { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); color: #fff; padding: 32px 36px; }
+  .header h1 { margin: 0 0 6px; font-size: 22px; letter-spacing: -0.3px; }
+  .header p { margin: 0; opacity: 0.75; font-size: 13px; }
+  .body { padding: 36px; line-height: 1.7; font-size: 14px; color: #333; }
+  .body p { margin: 0 0 14px; }
+  .footer { background: #f4f4f4; padding: 20px 36px; font-size: 12px; color: #888; text-align: center; border-top: 1px solid #eee; }
+  .footer strong { color: #555; }
+</style></head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>🚀 RKS Gym (FitBharat)</h1>
+    <p>RKS Global AI Consulting · Enterprise Fitness Aggregator</p>
+  </div>
+  <div class="body">${content}</div>
+  <div class="footer">
+    <strong>FitBharat · RKS Global AI Consulting Pvt Ltd</strong><br>
+    sales@rksglobal.co.in · ${APP_URL}
+  </div>
+</div>
+</body>
+</html>`;
+      })()
+    : html;
+
   await send({
     to:      info.to,
-    subject: `Boost your gym's reach with RKS Gym (FitBharat) 🚀 — ${info.facilityName}`,
-    html,
+    subject: info.customSubject?.trim()
+      ? info.customSubject.trim()
+      : `Boost your gym's reach with RKS Gym (FitBharat) 🚀 — ${info.facilityName}`,
+    html:    bodyHtml,
   });
 }
 

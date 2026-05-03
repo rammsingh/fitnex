@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from "react";
+import type React from "react";
 import {
   Copy, Check, Plus, Tag, Megaphone, Percent, Users, BarChart2,
   Mail, Building2, MapPin, Search, UserPlus, CheckCircle2, Loader2,
@@ -9,8 +10,11 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -244,6 +248,77 @@ async function queryLocalByCity(
   }));
 }
 
+/* ── Email defaults ─────────────────────────────────────────────────── */
+const DEFAULT_EMAIL_SUBJECT = "Boost your gym's reach with RKS Gym (FitBharat) 🚀";
+const DEFAULT_EMAIL_BODY = `Hi {ownerName},
+
+I hope you're having a high-energy week!
+
+We're reaching out from RKS Global AI Consulting regarding our platform, RKS Gym (FitBharat) — an enterprise-scale fitness aggregator connecting premium fitness centers with active enthusiasts across Delhi NCR, Mumbai, and Bengaluru.
+
+📍 <b>Increased Footfall:</b> We direct users looking for gyms near them straight to your doorstep.
+💳 <b>Seamless Payments:</b> Credit-based payout logic ensures you get paid accurately and on time.
+🤖 <b>AI-Driven Visibility:</b> Your facility stands out to the right demographic.
+
+Are you open to a brief <b>5-minute chat</b> next week to discuss how we can drive more members to your club?
+
+Best regards,
+<b>The FitBharat Team</b>
+RKS Global AI Consulting Pvt Ltd`;
+
+/* ── Rich Text Toolbar ──────────────────────────────────────────────── */
+function RichTextToolbar({ textareaRef, onChange }: {
+  textareaRef: React.RefObject<HTMLTextAreaElement | null>;
+  onChange: (val: string) => void;
+}) {
+  const wrap = (open: string, close: string) => {
+    const el = textareaRef.current;
+    if (!el) return;
+    const { selectionStart: s, selectionEnd: e, value } = el;
+    const selected = value.slice(s, e) || "text";
+    const newVal = value.slice(0, s) + open + selected + close + value.slice(e);
+    onChange(newVal);
+    setTimeout(() => {
+      el.focus();
+      el.setSelectionRange(s + open.length, s + open.length + selected.length);
+    }, 0);
+  };
+  const insert = (text: string) => {
+    const el = textareaRef.current;
+    if (!el) return;
+    const s = el.selectionStart;
+    const newVal = el.value.slice(0, s) + text + el.value.slice(s);
+    onChange(newVal);
+    setTimeout(() => { el.focus(); el.setSelectionRange(s + text.length, s + text.length); }, 0);
+  };
+  return (
+    <div className="flex items-center gap-0.5 px-2 py-1.5 border border-b-0 border-input rounded-t-md bg-muted/40 flex-wrap">
+      <button type="button" title="Bold" onClick={() => wrap("<b>", "</b>")}
+        className="px-2 py-1 rounded text-xs font-bold hover:bg-accent hover:text-accent-foreground transition-colors min-w-[28px]">B</button>
+      <button type="button" title="Italic" onClick={() => wrap("<i>", "</i>")}
+        className="px-2 py-1 rounded text-xs italic hover:bg-accent hover:text-accent-foreground transition-colors min-w-[28px]">I</button>
+      <button type="button" title="Underline" onClick={() => wrap("<u>", "</u>")}
+        className="px-2 py-1 rounded text-xs underline hover:bg-accent hover:text-accent-foreground transition-colors min-w-[28px]">U</button>
+      <div className="w-px h-3.5 bg-border mx-1" />
+      <button type="button" title="Bullet point" onClick={() => insert("\n• ")}
+        className="px-2 py-1 rounded text-xs hover:bg-accent hover:text-accent-foreground transition-colors">• List</button>
+      <button type="button" title="Line break" onClick={() => insert("\n")}
+        className="px-2 py-1 rounded text-xs hover:bg-accent hover:text-accent-foreground transition-colors">↵ Break</button>
+      <div className="w-px h-3.5 bg-border mx-1" />
+      <button type="button" title="Insert link"
+        onClick={() => {
+          const url = window.prompt("Enter URL (e.g. https://fitbharat.in):");
+          if (url) wrap(`<a href="${url}">`, "</a>");
+        }}
+        className="px-2 py-1 rounded text-xs hover:bg-accent hover:text-accent-foreground transition-colors">🔗 Link</button>
+      <div className="w-px h-3.5 bg-border mx-1" />
+      <button type="button" title="Reset to default template"
+        onClick={() => onChange(DEFAULT_EMAIL_BODY)}
+        className="px-2 py-1 rounded text-xs text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors">↺ Reset</button>
+    </div>
+  );
+}
+
 /* ── Pincode Discover Component ────────────────────────────────────── */
 interface PincodeDiscoverProps {
   existingLeads: { name: string }[];
@@ -288,6 +363,9 @@ function PincodeDiscover({ existingLeads, onAddLead }: PincodeDiscoverProps) {
   const [emailModal,    setEmailModal]    = useState<{ open: boolean; place: DiscoveredPlace | null }>({ open: false, place: null });
   const [emailInput,    setEmailInput]    = useState("");
   const [ownerInput,    setOwnerInput]    = useState("");
+  const [emailSubject,  setEmailSubject]  = useState(DEFAULT_EMAIL_SUBJECT);
+  const [emailBody,     setEmailBody]     = useState(DEFAULT_EMAIL_BODY);
+  const emailBodyRef                      = useRef<HTMLTextAreaElement>(null);
   const [emailSending,  setEmailSending]  = useState(false);
   const [emailSentIds,  setEmailSentIds]  = useState<Set<number>>(new Set());
 
@@ -297,6 +375,10 @@ function PincodeDiscover({ existingLeads, onAddLead }: PincodeDiscoverProps) {
   const [bulkOwners,    setBulkOwners]    = useState<Record<number, string>>({});
   const [bulkSending,   setBulkSending]   = useState(false);
   const [bulkDone,      setBulkDone]      = useState<{ ok: Set<number>; failed: Set<number> } | null>(null);
+  const [bulkSubject,   setBulkSubject]   = useState(DEFAULT_EMAIL_SUBJECT);
+  const [bulkBody,      setBulkBody]      = useState(DEFAULT_EMAIL_BODY);
+  const bulkBodyRef                       = useRef<HTMLTextAreaElement>(null);
+  const [selectedBulk,  setSelectedBulk]  = useState<Set<number>>(new Set());
 
   const existingNames = new Set(existingLeads.map((l) => l.name.toLowerCase()));
 
@@ -380,6 +462,16 @@ function PincodeDiscover({ existingLeads, onAddLead }: PincodeDiscoverProps) {
     setEmailModal({ open: true, place });
     setEmailInput("");
     setOwnerInput("");
+    setEmailSubject(DEFAULT_EMAIL_SUBJECT);
+    setEmailBody(DEFAULT_EMAIL_BODY);
+  };
+
+  const openBulkEmail = () => {
+    setSelectedBulk(new Set(places.map((p) => p.osmId)));
+    setBulkSubject(DEFAULT_EMAIL_SUBJECT);
+    setBulkBody(DEFAULT_EMAIL_BODY);
+    setBulkDone(null);
+    setBulkOpen(true);
   };
 
   const handleSendSingle = async () => {
@@ -388,6 +480,7 @@ function PincodeDiscover({ existingLeads, onAddLead }: PincodeDiscoverProps) {
     setEmailSending(true);
     try {
       const base = import.meta.env.BASE_URL;
+      const resolvedBody = emailBody.replace(/\{ownerName\}/g, ownerInput.trim() || "Gym Manager");
       const r = await fetch(`${base}api/discover/promo-email`, {
         method: "POST",
         credentials: "include",
@@ -398,6 +491,8 @@ function PincodeDiscover({ existingLeads, onAddLead }: PincodeDiscoverProps) {
           facilityAddress: place.address,
           ownerName: ownerInput.trim() || undefined,
           city: place.city,
+          subject: emailSubject.trim() || DEFAULT_EMAIL_SUBJECT,
+          body: resolvedBody,
         }),
       });
       if (r.ok) {
@@ -411,14 +506,19 @@ function PincodeDiscover({ existingLeads, onAddLead }: PincodeDiscoverProps) {
 
   const handleSendBulk = async () => {
     const items = places
-      .filter((p) => bulkEmails[p.osmId]?.trim())
-      .map((p) => ({
-        to: bulkEmails[p.osmId].trim(),
-        facilityName: p.name,
-        facilityAddress: p.address,
-        ownerName: bulkOwners[p.osmId]?.trim() || undefined,
-        city: p.city,
-      }));
+      .filter((p) => selectedBulk.has(p.osmId) && bulkEmails[p.osmId]?.trim())
+      .map((p) => {
+        const owner = bulkOwners[p.osmId]?.trim() || "";
+        const resolvedBody = bulkBody.replace(/\{ownerName\}/g, owner || "Gym Manager");
+        return {
+          to: bulkEmails[p.osmId].trim(),
+          facilityName: p.name,
+          facilityAddress: p.address,
+          ownerName: owner || undefined,
+          city: p.city,
+          body: resolvedBody,
+        };
+      });
     if (!items.length) return;
     setBulkSending(true);
     setBulkDone(null);
@@ -428,7 +528,11 @@ function PincodeDiscover({ existingLeads, onAddLead }: PincodeDiscoverProps) {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items }),
+        body: JSON.stringify({
+          items,
+          subject: bulkSubject.trim() || DEFAULT_EMAIL_SUBJECT,
+          body: bulkBody,
+        }),
       });
       const data: { sent: number; failed: number; results: Array<{ facilityName: string; ok: boolean }> } = await r.json();
       const okSet    = new Set<number>();
@@ -564,7 +668,7 @@ function PincodeDiscover({ existingLeads, onAddLead }: PincodeDiscoverProps) {
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => { setBulkOpen(true); setBulkDone(null); }}
+                      onClick={openBulkEmail}
                       className="border-orange-400 text-orange-800 hover:bg-orange-50 text-xs h-7 px-2"
                     >
                       <Send className="w-3 h-3 mr-1" /> Bulk Email ({places.length})
@@ -663,7 +767,7 @@ function PincodeDiscover({ existingLeads, onAddLead }: PincodeDiscoverProps) {
 
       {/* ── Single Email Modal ─────────────────────────────────────── */}
       <Dialog open={emailModal.open} onOpenChange={(v) => setEmailModal((m) => ({ ...m, open: v }))}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Mail className="w-4 h-4 text-yellow-600" />
@@ -672,39 +776,71 @@ function PincodeDiscover({ existingLeads, onAddLead }: PincodeDiscoverProps) {
           </DialogHeader>
           {emailModal.place && (
             <div className="space-y-4 py-1">
+              {/* Facility info */}
               <div className="bg-yellow-50 border border-yellow-200 rounded-lg px-3 py-2 space-y-0.5">
                 <p className="font-semibold text-sm">{emailModal.place.name}</p>
                 {emailModal.place.address && (
                   <p className="text-xs text-muted-foreground">{emailModal.place.address}{emailModal.place.city ? `, ${emailModal.place.city}` : ""}</p>
                 )}
               </div>
+
+              {/* Recipient row */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label htmlFor="owner-name" className="text-xs text-muted-foreground">Owner / Manager Name (optional)</Label>
+                  <Input
+                    id="owner-name"
+                    placeholder="e.g. Rahul Sharma"
+                    value={ownerInput}
+                    onChange={(e) => setOwnerInput(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="email-addr" className="text-xs text-muted-foreground">Email Address *</Label>
+                  <Input
+                    id="email-addr"
+                    type="email"
+                    placeholder="owner@gymname.com"
+                    value={emailInput}
+                    onChange={(e) => setEmailInput(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <Separator />
+
+              {/* Email Subject */}
               <div className="space-y-1">
-                <Label htmlFor="owner-name" className="text-xs text-muted-foreground">Owner / Manager Name (optional)</Label>
+                <Label htmlFor="email-subject" className="text-xs font-medium">Email Subject *</Label>
                 <Input
-                  id="owner-name"
-                  placeholder="e.g. Rahul Sharma"
-                  value={ownerInput}
-                  onChange={(e) => setOwnerInput(e.target.value)}
+                  id="email-subject"
+                  placeholder="Subject line…"
+                  value={emailSubject}
+                  onChange={(e) => setEmailSubject(e.target.value)}
                 />
               </div>
+
+              {/* Email Body */}
               <div className="space-y-1">
-                <Label htmlFor="email-addr" className="text-xs text-muted-foreground">Email Address *</Label>
-                <Input
-                  id="email-addr"
-                  type="email"
-                  placeholder="owner@gymname.com"
-                  value={emailInput}
-                  onChange={(e) => setEmailInput(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && handleSendSingle()}
+                <Label htmlFor="email-body" className="text-xs font-medium">Email Content</Label>
+                <p className="text-[11px] text-muted-foreground">
+                  Use <code className="bg-muted px-1 rounded font-mono">{"{ownerName}"}</code> as a placeholder — replaced with the manager name on send.
+                  Supports HTML tags: <code className="bg-muted px-1 rounded font-mono">&lt;b&gt;</code> <code className="bg-muted px-1 rounded font-mono">&lt;i&gt;</code> <code className="bg-muted px-1 rounded font-mono">&lt;a href="…"&gt;</code>
+                </p>
+                <RichTextToolbar textareaRef={emailBodyRef} onChange={setEmailBody} />
+                <Textarea
+                  id="email-body"
+                  ref={emailBodyRef}
+                  value={emailBody}
+                  onChange={(e) => setEmailBody(e.target.value)}
+                  rows={12}
+                  className="rounded-t-none font-mono text-xs resize-y leading-relaxed"
+                  placeholder="Write your email content here…"
                 />
               </div>
-              <p className="text-xs text-muted-foreground">
-                Sends the RKS Gym (FitBharat) partner invitation email with subject:{" "}
-                <em>"Boost your gym's reach with RKS Gym (FitBharat) 🚀"</em>
-              </p>
             </div>
           )}
-          <DialogFooter className="gap-2">
+          <DialogFooter className="gap-2 pt-2">
             <Button variant="outline" onClick={() => setEmailModal({ open: false, place: null })}>Cancel</Button>
             <Button
               disabled={!emailInput.trim() || emailSending}
@@ -720,76 +856,167 @@ function PincodeDiscover({ existingLeads, onAddLead }: PincodeDiscoverProps) {
 
       {/* ── Bulk Email Modal ───────────────────────────────────────── */}
       <Dialog open={bulkOpen} onOpenChange={(v) => { setBulkOpen(v); if (!v) setBulkDone(null); }}>
-        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+        <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Send className="w-4 h-4 text-orange-600" />
-              Bulk Promo Email — {places.length} Facilities
+              Bulk Promo Email
             </DialogTitle>
           </DialogHeader>
-          <div className="space-y-1 py-1">
-            <p className="text-xs text-muted-foreground mb-3">
-              Enter email addresses for the facilities you want to contact. Only rows with a valid email will be sent.
-              Subject: <em>"Boost your gym's reach with RKS Gym (FitBharat) 🚀"</em>
-            </p>
-            {places.map((p) => {
-              const sentOk  = bulkDone?.ok.has(p.osmId) || emailSentIds.has(p.osmId);
-              const sentFail = bulkDone?.failed.has(p.osmId);
-              return (
-                <div key={p.osmId} className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-sm ${
-                  sentOk ? "bg-emerald-50 border-emerald-200" : sentFail ? "bg-red-50 border-red-200" : "bg-white border-gray-200"
-                }`}>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-medium text-xs truncate">{p.name}</p>
-                    {p.address && <p className="text-xs text-muted-foreground truncate">{p.address}</p>}
-                  </div>
-                  {sentOk ? (
-                    <Badge variant="outline" className="text-xs border-emerald-300 text-emerald-700 bg-emerald-50 shrink-0">
-                      <CheckCircle2 className="w-3 h-3 mr-1" /> Sent
-                    </Badge>
-                  ) : sentFail ? (
-                    <Badge variant="outline" className="text-xs border-red-300 text-red-700 bg-red-50 shrink-0">Failed</Badge>
-                  ) : (
-                    <>
-                      <Input
-                        className="h-7 text-xs w-36"
-                        placeholder="Owner name"
-                        value={bulkOwners[p.osmId] ?? ""}
-                        onChange={(e) => setBulkOwners((s) => ({ ...s, [p.osmId]: e.target.value }))}
-                      />
-                      <Input
-                        className="h-7 text-xs w-44"
-                        type="email"
-                        placeholder="email@gym.com"
-                        value={bulkEmails[p.osmId] ?? ""}
-                        onChange={(e) => setBulkEmails((s) => ({ ...s, [p.osmId]: e.target.value }))}
-                      />
-                    </>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-          {bulkDone && (
-            <div className="mt-2 text-sm text-center font-medium text-emerald-700">
-              {bulkDone.ok.size} email{bulkDone.ok.size !== 1 ? "s" : ""} sent successfully
-              {bulkDone.failed.size > 0 ? `, ${bulkDone.failed.size} failed` : ""}
+
+          <div className="space-y-4 py-1">
+            {/* Shared Subject */}
+            <div className="space-y-1">
+              <Label htmlFor="bulk-subject" className="text-xs font-medium">Email Subject (shared for all)</Label>
+              <Input
+                id="bulk-subject"
+                placeholder="Subject line…"
+                value={bulkSubject}
+                onChange={(e) => setBulkSubject(e.target.value)}
+              />
             </div>
-          )}
-          <DialogFooter className="gap-2 mt-2">
+
+            {/* Shared Body */}
+            <div className="space-y-1">
+              <Label htmlFor="bulk-body" className="text-xs font-medium">Email Content (shared for all)</Label>
+              <p className="text-[11px] text-muted-foreground">
+                Use <code className="bg-muted px-1 rounded font-mono">{"{ownerName}"}</code> as a placeholder — replaced per recipient.
+                Supports HTML: <code className="bg-muted px-1 rounded font-mono">&lt;b&gt;</code> <code className="bg-muted px-1 rounded font-mono">&lt;i&gt;</code> <code className="bg-muted px-1 rounded font-mono">&lt;a href="…"&gt;</code>
+              </p>
+              <RichTextToolbar textareaRef={bulkBodyRef} onChange={setBulkBody} />
+              <Textarea
+                id="bulk-body"
+                ref={bulkBodyRef}
+                value={bulkBody}
+                onChange={(e) => setBulkBody(e.target.value)}
+                rows={9}
+                className="rounded-t-none font-mono text-xs resize-y leading-relaxed"
+                placeholder="Write your email content here…"
+              />
+            </div>
+
+            <Separator />
+
+            {/* Partner selection header */}
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-medium text-muted-foreground">
+                Select Partners to Contact
+                <span className="ml-2 text-foreground font-semibold">
+                  {selectedBulk.size} / {places.length} selected
+                </span>
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs px-2"
+                  onClick={() => setSelectedBulk(new Set(places.map((p) => p.osmId)))}
+                >
+                  Select All
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs px-2"
+                  onClick={() => setSelectedBulk(new Set())}
+                >
+                  Deselect All
+                </Button>
+              </div>
+            </div>
+
+            {/* Partner rows */}
+            <div className="space-y-1.5">
+              {places.map((p) => {
+                const sentOk   = bulkDone?.ok.has(p.osmId) || emailSentIds.has(p.osmId);
+                const sentFail = bulkDone?.failed.has(p.osmId);
+                const isSelected = selectedBulk.has(p.osmId);
+                return (
+                  <div key={p.osmId} className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-sm transition-colors ${
+                    sentOk    ? "bg-emerald-50 border-emerald-200" :
+                    sentFail  ? "bg-red-50 border-red-200" :
+                    isSelected ? "bg-orange-50/60 border-orange-200" :
+                                 "bg-white border-gray-200 opacity-50"
+                  }`}>
+                    {/* Checkbox */}
+                    {!sentOk && !sentFail && (
+                      <Checkbox
+                        checked={isSelected}
+                        onCheckedChange={(checked) =>
+                          setSelectedBulk((s) => {
+                            const n = new Set(s);
+                            if (checked) n.add(p.osmId); else n.delete(p.osmId);
+                            return n;
+                          })
+                        }
+                        className="shrink-0"
+                      />
+                    )}
+                    {(sentOk || sentFail) && (
+                      <div className="w-4 h-4 shrink-0" />
+                    )}
+
+                    {/* Facility name + address */}
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium text-xs truncate">{p.name}</p>
+                      {p.address && <p className="text-[11px] text-muted-foreground truncate">{p.address}{p.city ? `, ${p.city}` : ""}</p>}
+                    </div>
+
+                    {/* Status / inputs */}
+                    {sentOk ? (
+                      <Badge variant="outline" className="text-xs border-emerald-300 text-emerald-700 bg-emerald-50 shrink-0">
+                        <CheckCircle2 className="w-3 h-3 mr-1" /> Sent
+                      </Badge>
+                    ) : sentFail ? (
+                      <Badge variant="outline" className="text-xs border-red-300 text-red-700 bg-red-50 shrink-0">Failed</Badge>
+                    ) : (
+                      <>
+                        <Input
+                          className="h-7 text-xs w-32"
+                          placeholder="Owner name"
+                          value={bulkOwners[p.osmId] ?? ""}
+                          onChange={(e) => setBulkOwners((s) => ({ ...s, [p.osmId]: e.target.value }))}
+                          disabled={!isSelected}
+                        />
+                        <Input
+                          className="h-7 text-xs w-44"
+                          type="email"
+                          placeholder="email@gym.com"
+                          value={bulkEmails[p.osmId] ?? ""}
+                          onChange={(e) => setBulkEmails((s) => ({ ...s, [p.osmId]: e.target.value }))}
+                          disabled={!isSelected}
+                        />
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {bulkDone && (
+              <div className="text-sm text-center font-medium text-emerald-700 py-1">
+                {bulkDone.ok.size} email{bulkDone.ok.size !== 1 ? "s" : ""} sent successfully
+                {bulkDone.failed.size > 0 ? `, ${bulkDone.failed.size} failed` : ""}
+              </div>
+            )}
+          </div>
+
+          <DialogFooter className="gap-2 pt-2">
             <Button variant="outline" onClick={() => { setBulkOpen(false); setBulkDone(null); }}>
               {bulkDone ? "Close" : "Cancel"}
             </Button>
             {!bulkDone && (
               <Button
-                disabled={bulkSending || !places.some((p) => bulkEmails[p.osmId]?.trim())}
+                disabled={bulkSending || !places.some((p) => selectedBulk.has(p.osmId) && bulkEmails[p.osmId]?.trim())}
                 onClick={handleSendBulk}
                 className="bg-orange-500 hover:bg-orange-600 text-white"
               >
                 {bulkSending ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Send className="w-4 h-4 mr-1" />}
                 {bulkSending
                   ? "Sending…"
-                  : `Send to ${places.filter((p) => bulkEmails[p.osmId]?.trim()).length || 0} Gyms`}
+                  : `Send to ${selectedBulk.size} Partner${selectedBulk.size !== 1 ? "s" : ""}`}
               </Button>
             )}
           </DialogFooter>
