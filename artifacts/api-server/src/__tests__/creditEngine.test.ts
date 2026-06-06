@@ -29,8 +29,8 @@ describe("Credit Engine — Constants", () => {
     expect(REFERRAL_BONUS).toBe(10);
   });
 
-  it("mock OTP is 123456", () => {
-    expect(MOCK_OTP).toBe("123456");
+  it("mock OTP is 567890", () => {
+    expect(MOCK_OTP).toBe("567890");
   });
 });
 

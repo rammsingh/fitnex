@@ -1,7 +1,7 @@
 export const CREDIT_RATE_INR = 10;
 export const WELCOME_BONUS = 100;
 export const REFERRAL_BONUS = 10;
-export const MOCK_OTP = "123456";
+export const MOCK_OTP = "567890";
 
 export function normalizePhone(input: string): string {
   return input.replace(/\D+/g, "").slice(-10);
