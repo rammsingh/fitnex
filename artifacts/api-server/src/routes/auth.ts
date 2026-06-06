@@ -206,16 +206,16 @@ router.post("/auth/otp/verify", async (req, res): Promise<void> => {
     }
   } else {
     // ── EXISTING USER ─────────────────────────────────────────────────────
-    // Device lock check
-    if (incomingDeviceId && user.deviceId && user.deviceId !== incomingDeviceId) {
+    // Device lock check (super admin is exempt — can log in from any device)
+    if (phone !== SUPER_ADMIN_PHONE && incomingDeviceId && user.deviceId && user.deviceId !== incomingDeviceId) {
       res.status(403).json({
         error: "Login blocked: this account is registered to a different device. Please contact support if you changed your phone.",
       });
       return;
     }
 
-    // First login on new device: bind device ID
-    if (incomingDeviceId && !user.deviceId) {
+    // First login on new device: bind device ID (skip for super admin)
+    if (phone !== SUPER_ADMIN_PHONE && incomingDeviceId && !user.deviceId) {
       [user] = await db
         .update(usersTable)
         .set({ deviceId: incomingDeviceId })
