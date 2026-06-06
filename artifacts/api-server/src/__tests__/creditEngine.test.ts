@@ -86,8 +86,8 @@ describe("isValidPhone", () => {
 // ── isValidOtp ─────────────────────────────────────────────────────────────
 
 describe("isValidOtp", () => {
-  it("accepts the default mock OTP 123456", () => {
-    expect(isValidOtp("123456")).toBe(true);
+  it("accepts the default mock OTP 567890", () => {
+    expect(isValidOtp("567890")).toBe(true);
   });
 
   it("rejects wrong OTP", () => {

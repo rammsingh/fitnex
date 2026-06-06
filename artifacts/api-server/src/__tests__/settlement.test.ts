@@ -190,9 +190,9 @@ describe("Phone Validation — isValidPhone()", () => {
 // ── OTP Validation ──────────────────────────────────────────────────────────
 
 describe("OTP Validation — isValidOtp()", () => {
-  // isValidOtp is an equality check: otp === expectedOtp (default "123456")
+  // isValidOtp is an equality check: otp === expectedOtp (default "567890")
   it("accepts matching OTP", () => {
-    expect(isValidOtp("123456")).toBe(true);
+    expect(isValidOtp("567890")).toBe(true);
   });
 
   it("rejects when OTP does not match expected", () => {
