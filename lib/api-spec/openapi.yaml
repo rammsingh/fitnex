@@ -1026,7 +1026,7 @@ components:
           type: integer
         type:
           type: string
-          enum: [TOPUP, BOOKING, REFUND, BONUS]
+          enum: [TOPUP, BOOKING, REFUND, BONUS, REFERRAL_BONUS, PARTNER_PAYOUT]
         balanceAfter:
           type: integer
         description:

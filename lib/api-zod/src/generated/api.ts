@@ -143,7 +143,7 @@ export const TopupWalletResponse = zod.object({
 export const GetLedgerResponseItem = zod.object({
   id: zod.string(),
   amount: zod.number(),
-  type: zod.enum(["TOPUP", "BOOKING", "REFUND", "BONUS"]),
+  type: zod.enum(["TOPUP", "BOOKING", "REFUND", "BONUS", "REFERRAL_BONUS", "PARTNER_PAYOUT"]),
   balanceAfter: zod.number(),
   description: zod.string().optional(),
   createdAt: zod.coerce.date(),

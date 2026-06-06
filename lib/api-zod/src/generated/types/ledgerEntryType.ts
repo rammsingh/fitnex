@@ -14,4 +14,6 @@ export const LedgerEntryType = {
   BOOKING: "BOOKING",
   REFUND: "REFUND",
   BONUS: "BONUS",
+  REFERRAL_BONUS: "REFERRAL_BONUS",
+  PARTNER_PAYOUT: "PARTNER_PAYOUT",
 } as const;
