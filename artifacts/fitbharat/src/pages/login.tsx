@@ -227,7 +227,7 @@ export default function Login() {
           <p className="text-base font-medium opacity-70 tracking-wide mb-2">
             Discover. Book. Train. Repeat.
           </p>
-          <p className="text-base font-medium opacity-70 leading-snug mb-8">
+          <p className="text-base font-semibold opacity-90 leading-snug mb-8 underline underline-offset-4 decoration-white/60">
             One Pass. Every Fitness Experience in your city.
           </p>
 
@@ -273,7 +273,7 @@ export default function Login() {
             </div>
             <p className="text-sm text-muted-foreground mb-1">The Future of Fitness</p>
             <p className="text-xs text-muted-foreground/70 mb-1">Discover. Book. Train. Repeat.</p>
-            <p className="text-xs text-muted-foreground/70 mb-3">One Pass. Every Fitness Experience in your city.</p>
+            <p className="text-xs text-muted-foreground mb-3 underline underline-offset-2">One Pass. Every Fitness Experience in your city.</p>
             <div className="flex gap-1.5 flex-wrap mb-2">
               {["🏋️ Gym","🧘 Yoga","⚽ Football","🏏 Cricket","🥊 Boxing","🏊 Swimming"].map((a) => (
                 <span key={a} className="text-xs bg-orange-50 text-orange-700 border border-orange-200 px-2 py-0.5 rounded-full font-medium">{a}</span>
