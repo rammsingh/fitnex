@@ -83,7 +83,7 @@ export default function WalletPage() {
   const shareViaSms = () => {
     const code = referralStats?.referralCode ?? "";
     const link = getReferralLink();
-    const msg = `Join me on FitBharat! Use my code ${code} to get 10 Bharat Credits (₹100 value) for your gym sessions: ${link}`;
+    const msg = `Join me on Fitnex! Use my code ${code} to get 10 Bharat Credits (₹100 value) for your gym sessions: ${link}`;
     window.open(`sms:?body=${encodeURIComponent(msg)}`, "_self");
   };
 

@@ -107,7 +107,7 @@ router.post("/auth/otp/verify", async (req, res): Promise<void> => {
         .where(eq(usersTable.deviceId, incomingDeviceId));
       if (existingDevice) {
         res.status(403).json({
-          error: "This device already has a FitBharat account. Only one account per device is allowed.",
+          error: "This device already has a Fitnex account. Only one account per device is allowed.",
         });
         return;
       }

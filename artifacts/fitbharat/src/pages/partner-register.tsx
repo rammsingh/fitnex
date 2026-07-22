@@ -50,7 +50,7 @@ export default function PartnerRegisterPage() {
             <CheckCircle2 className="w-16 h-16 text-green-500 mx-auto mb-4" />
             <h2 className="text-2xl font-bold text-green-800 mb-2">Registration Received!</h2>
             <p className="text-muted-foreground">
-              Thank you for your interest in FitBharat. Our team will review your application and contact you within <strong>24 hours</strong>.
+              Thank you for your interest in Fitnex. Our team will review your application and contact you within <strong>24 hours</strong>.
             </p>
             <div className="mt-6 p-4 bg-green-50 rounded-lg border border-green-200 text-sm text-green-800">
               📧 A confirmation will be sent to <strong>{form.email}</strong>.<br />
@@ -70,7 +70,7 @@ export default function PartnerRegisterPage() {
           <div className="w-14 h-14 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-4">
             <Building2 className="w-8 h-8" />
           </div>
-          <h1 className="text-3xl font-bold mb-2">Join FitBharat Network</h1>
+          <h1 className="text-3xl font-bold mb-2">Join Fitnex Network</h1>
           <p className="opacity-90 text-lg">Connect your facility to thousands of fitness enthusiasts across India</p>
         </div>
       </div>
@@ -79,7 +79,7 @@ export default function PartnerRegisterPage() {
         {/* Benefits */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
           {[
-            { emoji: "📈", title: "More Customers", desc: "Get discovered by FitBharat users searching near you" },
+            { emoji: "📈", title: "More Customers", desc: "Get discovered by Fitnex users searching near you" },
             { emoji: "💳", title: "Guaranteed Payments", desc: "Credit settlements for every booking — zero chargebacks" },
             { emoji: "📊", title: "Analytics Dashboard", desc: "Real-time bookings, occupancy & earnings reports" },
           ].map(({ emoji, title, desc }) => (
@@ -195,7 +195,7 @@ export default function PartnerRegisterPage() {
               </Button>
 
               <p className="text-center text-xs text-muted-foreground">
-                By submitting, you agree to FitBharat's partner terms. Our team will verify and activate your listing.
+                By submitting, you agree to Fitnex's partner terms. Our team will verify and activate your listing.
               </p>
             </form>
           </CardContent>

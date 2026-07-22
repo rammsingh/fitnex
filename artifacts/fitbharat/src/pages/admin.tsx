@@ -219,7 +219,7 @@ function NewFacilityDialog({ onCreated }: { onCreated: () => void }) {
         <DialogHeader>
           <DialogTitle>Register a new facility</DialogTitle>
           <DialogDescription>
-            Add your gym or yoga studio to the FitBharat network.
+            Add your gym or yoga studio to the Fitnex network.
           </DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -592,7 +592,7 @@ export default function AdminPage() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Partner Dashboard</h1>
           <p className="text-muted-foreground mt-1">
-            Manage your FitBharat-listed facilities, slots, and payouts.
+            Manage your Fitnex-listed facilities, slots, and payouts.
           </p>
         </div>
         <NewFacilityDialog onCreated={() => facilitiesQuery.refetch()} />
@@ -685,7 +685,7 @@ function FacilitiesContent({
             <Building2 className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
             <h3 className="font-semibold text-lg">You don't manage any facilities yet</h3>
             <CardDescription className="mt-2 mb-6">
-              Register your first gym or yoga studio to start accepting FitBharat bookings.
+              Register your first gym or yoga studio to start accepting Fitnex bookings.
             </CardDescription>
             <NewFacilityDialog onCreated={() => facilitiesQuery.refetch()} />
           </CardContent>

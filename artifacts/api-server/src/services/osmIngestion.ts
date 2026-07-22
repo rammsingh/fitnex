@@ -13,7 +13,7 @@ const OVERPASS   = "https://overpass-api.de/api/interpreter";
 const NOMINATIM  = "https://nominatim.openstreetmap.org/reverse";
 const GPLACES    = "https://maps.googleapis.com/maps/api/place";
 const PLACES_KEY = process.env.GOOGLE_PLACES_API_KEY ?? "";
-const USER_AGENT = "FitBharat/2.0 (fitbharat@rks.gym)";
+const USER_AGENT = "Fitnex/2.0 (contact@fitnex.co.in)";
 
 const REGIONS: Record<string, string> = {
   Delhi_NCR:  "28.30,76.80,28.90,77.60",

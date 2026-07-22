@@ -382,7 +382,7 @@ router.get("/bookings/:id/checkin", requireAuth, async (req, res): Promise<void>
     if (!secret) {
       req.log.error("SESSION_SECRET env var is not set — checkin codes are insecure");
     }
-    const hmac = crypto.createHmac("sha1", secret ?? "fitbharat-dev-secret-DO-NOT-USE-IN-PROD").update(`${id}:${counter}`).digest("hex");
+    const hmac = crypto.createHmac("sha1", secret ?? "fitnex-dev-secret-DO-NOT-USE-IN-PROD").update(`${id}:${counter}`).digest("hex");
     const code = (parseInt(hmac.slice(0, 6), 16) % 1000000).toString().padStart(6, "0");
     const rotatesIn = period - (now % period);
     const expiresAt = new Date((now + rotatesIn) * 1000);

@@ -19,8 +19,8 @@ const transporter = SMTP_CONFIGURED
     })
   : null;
 
-const FROM = process.env.SMTP_FROM ?? "noreply@fitbharat.in";
-const APP_URL = process.env.APP_URL ?? "https://fitbharat.replit.app";
+const FROM = process.env.SMTP_FROM ?? "noreply@fitnex.co.in";
+const APP_URL = process.env.APP_URL ?? "https://fitnex.co.in";
 
 async function send(options: nodemailer.SendMailOptions): Promise<void> {
   if (!transporter) {
@@ -67,12 +67,12 @@ export async function sendInviteEmail(lead: LeadInfo): Promise<void> {
 <body>
 <div class="container">
   <div class="header">
-    <h1>🏋️ Join FitBharat — RKS GYM Network</h1>
+    <h1>🏋️ Join the Fitnex Network</h1>
     <p>India's first unified fitness pass platform</p>
   </div>
   <div class="body">
     <p>Dear ${lead.contactName ?? `Team ${lead.name}`},</p>
-    <p>We'd love to welcome <strong>${lead.name}</strong> (${typeName} · ${lead.city}) to the FitBharat network — India's growing credit-based fitness aggregator.</p>
+    <p>We'd love to welcome <strong>${lead.name}</strong> (${typeName} · ${lead.city}) to the Fitnex network — India's growing credit-based fitness aggregator.</p>
 
     <div class="highlight">
       <strong>💡 What is the Bharat Credit model?</strong><br>
@@ -80,20 +80,20 @@ export async function sendInviteEmail(lead: LeadInfo): Promise<void> {
     </div>
 
     <p><strong>Why partner with us?</strong></p>
-    <div class="benefit"><span class="benefit-icon">📈</span><div>Get discovered by thousands of FitBharat users searching for facilities near them</div></div>
+    <div class="benefit"><span class="benefit-icon">📈</span><div>Get discovered by thousands of Fitnex users searching for facilities near them</div></div>
     <div class="benefit"><span class="benefit-icon">💳</span><div>Guaranteed credit settlements — we pay you for every booking, no chargebacks</div></div>
     <div class="benefit"><span class="benefit-icon">📊</span><div>Real-time analytics dashboard — track bookings, occupancy, and earnings</div></div>
     <div class="benefit"><span class="benefit-icon">🔖</span><div>Zero upfront cost — free to join, we earn only when you earn</div></div>
     <div class="benefit"><span class="benefit-icon">🗺️</span><div>Map-based discovery — your facility pinned on our live location map</div></div>
 
     <div class="cta">
-      <a href="${joinLink}">Join FitBharat Now →</a>
+      <a href="${joinLink}">Join Fitnex Now →</a>
     </div>
 
     <p style="font-size:13px; color:#666;">This exclusive link is for <strong>${lead.name}</strong> at ${lead.address}, ${lead.city} - ${lead.pincode}. Complete the form in under 2 minutes and our team will verify your listing within 24 hours.</p>
   </div>
   <div class="footer">
-    FitBharat · RKS Global · sales@rksglobal.co.in<br>
+    Fitnex · RKS Global · sales@rksglobal.co.in<br>
     You're receiving this because your facility was identified as a great fit for our network.
   </div>
 </div>
@@ -102,7 +102,7 @@ export async function sendInviteEmail(lead: LeadInfo): Promise<void> {
 
   await send({
     to: lead.contactEmail ?? undefined,
-    subject: `🏋️ Partner Invitation: Join FitBharat's Bharat Credit Network — ${lead.name}`,
+    subject: `🏋️ Partner Invitation: Join Fitnex's Bharat Credit Network — ${lead.name}`,
     html,
   });
 }
@@ -164,15 +164,15 @@ export async function sendPromoEmail(info: PromoEmailInfo): Promise<void> {
 <body>
 <div class="container">
   <div class="header">
-    <h1>🚀 Boost your gym's reach with RKS Gym (FitBharat)</h1>
+    <h1>🚀 Boost your gym's reach with Fitnex</h1>
     <p>RKS Global AI Consulting · Enterprise Fitness Aggregator</p>
   </div>
   <div class="body">
     <p>${greeting}</p>
     <p>I hope you're having a high-energy week!</p>
-    <p>I am reaching out from <strong>RKS Global AI Consulting</strong> regarding our latest platform, <strong>RKS Gym (FitBharat)</strong>. We are currently building an enterprise-scale fitness aggregator designed to bridge the gap between premium fitness centers and active enthusiasts in <strong>Delhi NCR, Mumbai, and Bengaluru</strong>.</p>
+    <p>I am reaching out from <strong>RKS Global AI Consulting</strong> regarding our latest platform, <strong>Fitnex</strong>. We are currently building an enterprise-scale fitness aggregator designed to bridge the gap between premium fitness centers and active enthusiasts in <strong>Delhi NCR, Mumbai, and Bengaluru</strong>.</p>
 
-    <p class="section-title">Why partner with RKS Gym?</p>
+    <p class="section-title">Why partner with Fitnex?</p>
     <p>Our platform isn't just a directory — it's a <strong>growth engine</strong> for your facility. By joining our network, you benefit from:</p>
 
     <div class="benefit">
@@ -201,14 +201,14 @@ export async function sendPromoEmail(info: PromoEmailInfo): Promise<void> {
     <p style="font-size:12px; color:#999; text-align:center; margin-top: 8px;">Click the button above to complete your free partner registration in under 2 minutes.</p>
 
     <p>Best regards,<br>
-    <strong>The FitBharat Team</strong><br>
+    <strong>The Fitnex Team</strong><br>
     Founder, RKS Global AI Consulting Pvt Ltd<br>
     <em>Empowering Fitness through AI &amp; Data</em><br>
     <a href="${APP_URL}" style="color:#E76F51;">${APP_URL}</a>
     </p>
   </div>
   <div class="footer">
-    <strong>FitBharat · RKS Global AI Consulting Pvt Ltd</strong><br>
+    <strong>Fitnex · RKS Global AI Consulting Pvt Ltd</strong><br>
     sales@rksglobal.co.in · ${APP_URL}<br><br>
     You're receiving this because <strong>${info.facilityName}</strong> was identified as a great fit for our partner network.
     This is a one-time outreach from our business development team.
@@ -239,12 +239,12 @@ export async function sendPromoEmail(info: PromoEmailInfo): Promise<void> {
 <body>
 <div class="container">
   <div class="header">
-    <h1>🚀 RKS Gym (FitBharat)</h1>
+    <h1>🚀 Fitnex</h1>
     <p>RKS Global AI Consulting · Enterprise Fitness Aggregator</p>
   </div>
   <div class="body">${content}</div>
   <div class="footer">
-    <strong>FitBharat · RKS Global AI Consulting Pvt Ltd</strong><br>
+    <strong>Fitnex · RKS Global AI Consulting Pvt Ltd</strong><br>
     sales@rksglobal.co.in · ${APP_URL}
   </div>
 </div>
@@ -257,7 +257,7 @@ export async function sendPromoEmail(info: PromoEmailInfo): Promise<void> {
     to:      info.to,
     subject: info.customSubject?.trim()
       ? info.customSubject.trim()
-      : `Boost your gym's reach with RKS Gym (FitBharat) 🚀 — ${info.facilityName}`,
+      : `Boost your gym's reach with Fitnex 🚀 — ${info.facilityName}`,
     html:    bodyHtml,
   });
 }
@@ -284,7 +284,7 @@ export async function sendSalesAlert(reg: RegistrationInfo): Promise<void> {
 <div class="container">
   <div class="header"><h1>🔔 New Partner Registration — Action Required</h1></div>
   <div class="body">
-    <div class="alert">A new facility has submitted a partnership request via FitBharat.</div>
+    <div class="alert">A new facility has submitted a partnership request via Fitnex.</div>
     <table>
       <tr><td>Facility Name</td><td>${reg.facilityName}</td></tr>
       <tr><td>Type</td><td>${typeName}</td></tr>
@@ -298,7 +298,7 @@ export async function sendSalesAlert(reg: RegistrationInfo): Promise<void> {
     </table>
     <p style="margin-top:24px; font-size:13px; color:#666;">Please verify and onboard this facility in the Admin → Partner Hub within 24 hours.</p>
   </div>
-  <div class="footer">FitBharat · Automated Sales Alert · Do not reply</div>
+  <div class="footer">Fitnex · Automated Sales Alert · Do not reply</div>
 </div>
 </body>
 </html>`;

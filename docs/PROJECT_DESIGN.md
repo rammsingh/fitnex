@@ -1,4 +1,4 @@
-# FitBharat (RKS GYM) — Project Design Document
+# Fitnex (RKS GYM) — Project Design Document
 
 > Version 1.1 · April 2026 · RKS Global
 
@@ -21,7 +21,7 @@
 
 ## 1. Product Vision
 
-**FitBharat** is India's first credit-based fitness aggregator. It removes the barrier of per-facility memberships by letting users carry a single **Bharat Credit** wallet across any partner gym, yoga studio, or fitness club.
+**Fitnex** is India's first credit-based fitness aggregator. It removes the barrier of per-facility memberships by letting users carry a single **Bharat Credit** wallet across any partner gym, yoga studio, or fitness club.
 
 **Core Value Proposition:**
 - **Users** — One wallet, hundreds of facilities. Book any slot in seconds.
@@ -117,7 +117,7 @@
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│                          FitBharat — Entity Relationship Diagram             │
+│                          Fitnex — Entity Relationship Diagram             │
 └─────────────────────────────────────────────────────────────────────────────┘
 
 ┌──────────────┐                 ┌───────────────────┐
@@ -432,7 +432,7 @@ CREATE TABLE referrals (
 **Accessible to:** Everyone
 
 The entry point for all users. Split-screen layout:
-- **Left:** FitBharat orange brand panel with tagline
+- **Left:** Fitnex orange brand panel with tagline
 - **Right:** Phone number input → OTP verification card with optional referral code field
 
 **Referral Banner:** When a user arrives via an invite link (`/login?ref=CODE`), a green banner appears above the login card showing the referrer's name and the promise of 10 bonus credits on signup. The referral code is pre-filled and validated live against the API.
@@ -442,7 +442,7 @@ The entry point for all users. Split-screen layout:
 ```
 ┌─────────────────┬─────────────────────────────────────────┐
 │                 │  🎁 Ramakant Singh invited you!          │
-│  FitBharat      │     Sign up — both get 10 Credits (₹100) │
+│  Fitnex      │     Sign up — both get 10 Credits (₹100) │
 │                 │  ─────────────────────                  │
 │  One pass.      │  Get Started                            │
 │  Every gym &    │  Phone Number                           │
@@ -675,7 +675,7 @@ Orange gradient header, 3-benefit strip, then a two-column registration form.
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│              Join FitBharat Network                          │
+│              Join Fitnex Network                          │
 │     Connect your facility to fitness enthusiasts            │
 │                                                             │
 │  📈 More Customers  💳 Guaranteed Payments  📊 Analytics   │

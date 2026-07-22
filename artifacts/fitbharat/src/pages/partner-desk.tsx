@@ -218,7 +218,7 @@ function QrScannerTab({ facilityId }: { facilityId: string | null }) {
                 handleScanResult(parsed.bookingId, parsed.code);
               }
             } catch {
-              toast({ title: "Unrecognised QR", description: "Not a FitBharat check-in code", variant: "destructive" });
+              toast({ title: "Unrecognised QR", description: "Not a Fitnex check-in code", variant: "destructive" });
             }
             setTimeout(() => { cooldown = false; lastScanned = ""; }, 3000);
           }

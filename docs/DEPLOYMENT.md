@@ -1,6 +1,6 @@
-# FitBharat (RKS GYM) — Deployment Guide
+# Fitnex (RKS GYM) — Deployment Guide
 
-**Product**: FitBharat — Credit-based fitness aggregator MVP  
+**Product**: Fitnex — Credit-based fitness aggregator MVP  
 **Company**: RKS Global AI Consulting Pvt Ltd  
 **Version**: 1.3 — Phase 1 Pilot (Location Tracking + 11K Facility Database)  
 **Last Updated**: May 2026

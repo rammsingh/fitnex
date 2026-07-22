@@ -1,6 +1,6 @@
 kind = "web"
 previewPath = "/"
-title = "FitBharat — RKS GYM"
+title = "Fitnex — The Future of Fitness"
 version = "1.0.0"
 id = "artifacts/fitbharat"
 router = "path"

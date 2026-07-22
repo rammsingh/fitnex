@@ -1,4 +1,4 @@
-# FitBharat (RKS GYM) — Developer & Deployment Guide
+# Fitnex (RKS GYM) — Developer & Deployment Guide
 
 > Version 1.1 · April 2026 · RKS Global
 
@@ -26,9 +26,9 @@
 
 ## 1. Project Overview
 
-**FitBharat** is a credit-based fitness aggregator. Users buy **Bharat Credits** (1 INR = 1 Credit), discover nearby gyms, yoga studios, and clubs on an interactive map, book slots, and check in using TOTP QR codes. Partners (facility owners) manage their slots and request payouts. Admins oversee the full platform. Marketing staff discover potential partner gyms near any pincode, add them as leads, and send branded invite emails.
+**Fitnex** is a credit-based fitness aggregator. Users buy **Bharat Credits** (1 INR = 1 Credit), discover nearby gyms, yoga studios, and clubs on an interactive map, book slots, and check in using TOTP QR codes. Partners (facility owners) manage their slots and request payouts. Admins oversee the full platform. Marketing staff discover potential partner gyms near any pincode, add them as leads, and send branded invite emails.
 
-**Brand Name:** FitBharat — RKS GYM  
+**Brand Name:** Fitnex — RKS GYM  
 **Operated by:** RKS Global  
 **Sales Contact:** sales@rksglobal.co.in
 
@@ -152,7 +152,7 @@ These must be set as **Replit Secrets** (never hardcoded):
 | `SMTP_PORT` | Mail server port | `587` |
 | `SMTP_USER` | SMTP login username | `noreply@rksglobal.co.in` |
 | `SMTP_PASS` | SMTP login password / app password | `xxxx xxxx xxxx xxxx` |
-| `SMTP_FROM` | Sender label shown to recipients | `FitBharat <noreply@fitbharat.in>` |
+| `SMTP_FROM` | Sender label shown to recipients | `Fitnex <noreply@fitnex.co.in>` |
 | `APP_URL` | Public app base URL | `https://fitbharat.replit.app` |
 
 > **Note:** If SMTP is not configured, emails are silently logged to the server console. No crash occurs.
@@ -336,7 +336,7 @@ The email service is in `artifacts/api-server/src/lib/email.ts`.
    SMTP_PORT=587
    SMTP_USER=your.email@gmail.com
    SMTP_PASS=xxxx xxxx xxxx xxxx
-   SMTP_FROM=FitBharat <your.email@gmail.com>
+   SMTP_FROM=Fitnex <your.email@gmail.com>
    ```
 
 ### Adding a New Email Template

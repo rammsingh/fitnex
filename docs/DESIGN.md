@@ -1,6 +1,6 @@
-# FitBharat (RKS GYM) — Detailed Design Document
+# Fitnex (RKS GYM) — Detailed Design Document
 
-**Product**: FitBharat — Credit-based fitness aggregator MVP  
+**Product**: Fitnex — Credit-based fitness aggregator MVP  
 **Company**: RKS Global AI Consulting Pvt Ltd  
 **Version**: 2.0 — Phase 1 Pilot (Location Tracking + 11K Facility Database + City Discovery)  
 **Last Updated**: May 2026
@@ -9,7 +9,7 @@
 
 ## 1. Product Vision
 
-FitBharat is a credit-based fitness aggregator that connects urban gym-goers with gym and yoga facilities across Indian metro cities. Users purchase "Bharat Credits" (₹10 = 1 credit), discover nearby facilities on a live map, book sessions in seconds, and check in with a rotating QR code. Facility owners get a real-time partner portal for slot management and earnings tracking. A Marketing Hub enables the sales team to discover and onboard new gym partners using a 11,000+ facility database, city/pincode search, and outreach emails.
+Fitnex is a credit-based fitness aggregator that connects urban gym-goers with gym and yoga facilities across Indian metro cities. Users purchase "Bharat Credits" (₹10 = 1 credit), discover nearby facilities on a live map, book sessions in seconds, and check in with a rotating QR code. Facility owners get a real-time partner portal for slot management and earnings tracking. A Marketing Hub enables the sales team to discover and onboard new gym partners using a 11,000+ facility database, city/pincode search, and outreach emails.
 
 ### Phase 1 Coverage
 
@@ -444,12 +444,12 @@ with appropriate HTTP status codes (400 validation, 401 auth, 403 role, 404 not 
     - **By pincode** (6-digit) → geocodes via Nominatim → queries local DB first (instant for known areas), falls back to live Overpass API
     - **By city** (dropdown with 98 cities + facility count each) → instant DB query, up to 150 results
     - Results show facility name, type badge, address, phone, website; "Send Email" + "Add as Lead" buttons per result; "Bulk Email" modal for batch outreach
-    - Data source badge: ⚡ FitBharat Database or 🌐 Live OpenStreetMap
+    - Data source badge: ⚡ Fitnex Database or 🌐 Live OpenStreetMap
   - **Promo Codes**: SEED_CODES table + create new code form.
   - **Referrals**: Full referral chain view with referrer → new user, status, reward date.
 
 #### Public Pages
-- **`/login`**: Split-screen (FitBharat brand left, OTP form right). Phone input → OTP input → redirect. Silently captures geolocation on mount; sends `lat`/`lon` with OTP verify request.
+- **`/login`**: Split-screen (Fitnex brand left, OTP form right). Phone input → OTP input → redirect. Silently captures geolocation on mount; sends `lat`/`lon` with OTP verify request.
 - **`/partner-register`**: Public gym self-registration form. Triggers sales alert email on submit.
 
 ### 7.2 Component Library
@@ -503,7 +503,7 @@ GET /api/osm/facilities?city=Mumbai&type=GYM&limit=150
 Array of DiscoveredPlace[] — instant, no external API needed
     │
     ▼
-Badge: ⚡ FitBharat Database
+Badge: ⚡ Fitnex Database
 ```
 
 ### 8.3 Pincode Discovery Flow
@@ -517,7 +517,7 @@ Nominatim API → { lat, lon, city }
     ├─ Query local DB first
     │   GET /api/discover/near?lat&lon&radius=5&type
     │   → Haversine in PostgreSQL → sorted DiscoveredPlace[]
-    │   → Badge: ⚡ FitBharat Database
+    │   → Badge: ⚡ Fitnex Database
     │
     └─ Fallback: Overpass API (live OSM — only if DB returns 0 results)
         → Parse nodes/ways/relations
@@ -544,7 +544,7 @@ Nominatim API → { lat, lon, city }
 **Single send**: `POST /api/discover/promo-email`  
 **Bulk send**: `POST /api/discover/promo-bulk-email` (max 50 per request)
 
-Both require `requireAuth` middleware. Email subject: `"Boost your gym's reach with RKS Gym (FitBharat) 🚀 — {facilityName}"`.
+Both require `requireAuth` middleware. Email subject: `"Boost your gym's reach with RKS Gym (Fitnex) 🚀 — {facilityName}"`.
 
 Email template:
 - Dark gradient header (RKS Global AI Consulting branding)

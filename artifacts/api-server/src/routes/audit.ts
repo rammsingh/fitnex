@@ -445,7 +445,7 @@ router.get("/audit/export.csv", requireSuperAdmin, async (_req, res): Promise<vo
     }
 
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
-    res.setHeader("Content-Disposition", `attachment; filename="fitbharat-audit-${Date.now()}.csv"`);
+    res.setHeader("Content-Disposition", `attachment; filename="fitnex-audit-${Date.now()}.csv"`);
     res.send(lines.join("\n"));
   } catch (err) {
     res.status(500).json({ error: "Failed to generate CSV" });

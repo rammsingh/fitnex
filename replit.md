@@ -1,8 +1,8 @@
-# FitBharat — RKS GYM
+# Fitnex — The Future of Fitness
 
 ## Overview
 
-FitBharat is a full-stack fitness aggregator MVP designed to connect users with nearby gyms and yoga studios. Users can purchase "Bharat Credits" to book slots, manage their wallet, and check in using a rotating TOTP QR code. Partner gyms can list facilities, manage bookings, track earnings, and request payouts. The platform includes features such as a referral program, device fingerprinting for security, a comprehensive notification system, and an AI Content Studio for marketing. The project aims to capture a significant share of the fitness market by streamlining access to fitness services and empowering gym partners with effective management tools.
+Fitnex is a full-stack fitness aggregator MVP designed to connect users with nearby gyms and yoga studios. Users can purchase "Bharat Credits" to book slots, manage their wallet, and check in using a rotating TOTP QR code. Partner gyms can list facilities, manage bookings, track earnings, and request payouts. The platform includes features such as a referral program, device fingerprinting for security, a comprehensive notification system, and an AI Content Studio for marketing. The project aims to capture a significant share of the fitness market by streamlining access to fitness services and empowering gym partners with effective management tools.
 
 ## User Preferences
 

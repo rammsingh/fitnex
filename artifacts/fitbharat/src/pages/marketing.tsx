@@ -111,7 +111,7 @@ const OVERPASS  = "https://overpass-api.de/api/interpreter";
 
 async function geocodePincode(pincode: string): Promise<{ lat: number; lon: number; city: string } | null> {
   const url = `${NOMINATIM}?q=${encodeURIComponent(pincode + ", India")}&format=json&limit=1&addressdetails=1`;
-  const res = await fetch(url, { headers: { "Accept-Language": "en", "User-Agent": "FitBharat/1.0" } });
+  const res = await fetch(url, { headers: { "Accept-Language": "en", "User-Agent": "Fitnex/1.0" } });
   const data: Array<{ lat: string; lon: string; address?: { city?: string; town?: string; village?: string; county?: string } }> = await res.json();
   if (!data.length) return null;
   const { lat, lon, address } = data[0];
@@ -249,12 +249,12 @@ async function queryLocalByCity(
 }
 
 /* ── Email defaults ─────────────────────────────────────────────────── */
-const DEFAULT_EMAIL_SUBJECT = "Boost your gym's reach with RKS Gym (FitBharat) 🚀";
+const DEFAULT_EMAIL_SUBJECT = "Boost your gym's reach with Fitnex 🚀";
 const DEFAULT_EMAIL_BODY = `Hi {ownerName},
 
 I hope you're having a high-energy week!
 
-We're reaching out from RKS Global AI Consulting regarding our platform, RKS Gym (FitBharat) — an enterprise-scale fitness aggregator connecting premium fitness centers with active enthusiasts across Delhi NCR, Mumbai, and Bengaluru.
+We're reaching out from RKS Global AI Consulting regarding our platform, Fitnex — an enterprise-scale fitness aggregator connecting premium fitness centers with active enthusiasts across Delhi NCR, Mumbai, and Bengaluru.
 
 📍 <b>Increased Footfall:</b> We direct users looking for gyms near them straight to your doorstep.
 💳 <b>Seamless Payments:</b> Credit-based payout logic ensures you get paid accurately and on time.
@@ -263,7 +263,7 @@ We're reaching out from RKS Global AI Consulting regarding our platform, RKS Gym
 Are you open to a brief <b>5-minute chat</b> next week to discuss how we can drive more members to your club?
 
 Best regards,
-<b>The FitBharat Team</b>
+<b>The Fitnex Team</b>
 RKS Global AI Consulting Pvt Ltd`;
 
 /* ── Rich Text Toolbar ──────────────────────────────────────────────── */
@@ -307,7 +307,7 @@ function RichTextToolbar({ textareaRef, onChange }: {
       <div className="w-px h-3.5 bg-border mx-1" />
       <button type="button" title="Insert link"
         onClick={() => {
-          const url = window.prompt("Enter URL (e.g. https://fitbharat.in):");
+          const url = window.prompt("Enter URL (e.g. https://fitnex.co.in):");
           if (url) wrap(`<a href="${url}">`, "</a>");
         }}
         className="px-2 py-1 rounded text-xs hover:bg-accent hover:text-accent-foreground transition-colors">🔗 Link</button>
@@ -661,7 +661,7 @@ function PincodeDiscover({ existingLeads, onAddLead }: PincodeDiscoverProps) {
                         ? "bg-green-100 text-green-800"
                         : "bg-blue-100 text-blue-800"
                     }`}>
-                      {dataSource === "local_db" ? "⚡ FitBharat Database" : "🌐 Live OpenStreetMap"}
+                      {dataSource === "local_db" ? "⚡ Fitnex Database" : "🌐 Live OpenStreetMap"}
                     </span>
                   )}
                   {places.length > 1 && (
@@ -1496,7 +1496,7 @@ function BroadcastNotification() {
           <span className="text-lg">🎁</span>
           Broadcast Promo Notification
         </CardTitle>
-        <p className="text-xs text-muted-foreground">Send a promotional notification to all FitBharat users instantly.</p>
+        <p className="text-xs text-muted-foreground">Send a promotional notification to all Fitnex users instantly.</p>
       </CardHeader>
       <CardContent className="space-y-3">
         {result && (

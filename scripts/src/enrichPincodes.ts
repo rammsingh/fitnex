@@ -13,7 +13,7 @@ import { db, osmLocationsTable } from "@workspace/db";
 import { sql, isNull, or, eq } from "drizzle-orm";
 
 const NOMINATIM  = "https://nominatim.openstreetmap.org/reverse";
-const USER_AGENT = "FitBharat/2.0 (fitbharat@rks.gym)";
+const USER_AGENT = "Fitnex/2.0 (contact@fitnex.co.in)";
 const BATCH_SIZE = 50;
 
 function sleep(ms: number) {
@@ -50,7 +50,7 @@ async function reverseGeocode(lat: number, lon: number) {
 }
 
 async function main() {
-  console.log("=== FitBharat Pincode Enricher ===");
+  console.log("=== Fitnex Pincode Enricher ===");
 
   // Count records still needing enrichment
   const [{ count }] = await db

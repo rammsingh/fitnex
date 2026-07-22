@@ -135,7 +135,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold text-base shrink-0">
                 F
               </div>
-              <span className="font-bold text-base tracking-tight hidden sm:block">FitBharat</span>
+              <span className="font-bold text-base tracking-tight hidden sm:block">Fitnex</span>
             </Link>
             {/* Module badge — only when not in user module */}
             {mod.id !== "user" && (

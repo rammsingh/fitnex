@@ -12,7 +12,7 @@ import { requireAuth } from "../middlewares/session";
 const router: IRouter = Router();
 
 const TOTP_STEP = 30; // seconds
-const SECRET_KEY = process.env.SESSION_SECRET ?? "fitbharat-dev-secret";
+const SECRET_KEY = process.env.SESSION_SECRET ?? "fitnex-dev-secret";
 
 function computeCounter(ts: Date = new Date()) {
   return Math.floor(ts.getTime() / 1000 / TOTP_STEP);

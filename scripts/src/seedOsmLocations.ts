@@ -54,7 +54,7 @@ async function fetchRegion(region: string, bounds: string): Promise<number> {
     method:  "GET",
     headers: {
       "Accept":     "application/json",
-      "User-Agent": "FitBharat/1.0 (fitbharat@rks.gym)",
+      "User-Agent": "Fitnex/1.0 (contact@fitnex.co.in)",
     },
   });
 
@@ -138,7 +138,7 @@ async function fetchRegion(region: string, bounds: string): Promise<number> {
 }
 
 async function main() {
-  console.log("=== FitBharat OSM Location Seeder ===");
+  console.log("=== Fitnex OSM Location Seeder ===");
   console.log("Regions:", Object.keys(REGIONS).join(", "));
 
   let total = 0;

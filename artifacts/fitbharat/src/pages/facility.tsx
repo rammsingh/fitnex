@@ -135,7 +135,7 @@ export default function FacilityDetail() {
           </section>
 
           <section className="bg-primary/5 rounded-2xl p-6 border border-primary/10">
-            <h3 className="font-bold text-primary mb-2">About FitBharat Sessions</h3>
+            <h3 className="font-bold text-primary mb-2">About Fitnex Sessions</h3>
             <p className="text-sm text-muted-foreground leading-relaxed">
               Booking a session guarantees your spot. You can cancel up to 2 hours before the start time for a full refund. Show your QR code at the front desk when you arrive.
             </p>

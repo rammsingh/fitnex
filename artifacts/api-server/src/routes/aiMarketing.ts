@@ -49,7 +49,7 @@ router.post("/ai/marketing-content", requireAuth, async (req, res): Promise<void
   const toneDesc    = TONES[tone]       ?? TONES.energetic;
 
   const systemPrompt = `You are an expert fitness marketing copywriter for Indian gyms and wellness studios.
-You write high-converting, culturally relevant marketing content for FitBharat's gym partners.
+You write high-converting, culturally relevant marketing content for Fitnex's gym partners.
 Always write in simple Indian English. Use ₹ for prices. Keep content crisp and actionable.`;
 
   const userPrompt = `Write a ${channelDesc} for:
