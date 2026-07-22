@@ -171,9 +171,10 @@ export default function Login() {
           setLocation("/");
         },
         onError: (error: unknown) => {
+          const msg = (error as Error).message || "Invalid OTP";
           toast({
             title:       "Verification failed",
-            description: (error as Error).message || "Invalid OTP",
+            description: msg === "Invalid OTP" && devOtp ? `Invalid OTP. Use the dev hint: ${devOtp}` : msg,
             variant:     "destructive",
           });
         },
