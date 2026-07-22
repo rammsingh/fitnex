@@ -221,13 +221,7 @@ export default function Login() {
 
         <div className="relative z-10 max-w-md text-primary-foreground">
           <h1 className="text-6xl font-bold tracking-tighter mb-4">Fitnex</h1>
-          <p className="text-2xl font-medium opacity-90 leading-snug mb-2">
-            The Future of Fitness
-          </p>
-          <p className="text-base font-medium opacity-70 tracking-wide mb-2">
-            Discover. Book. Train. Repeat.
-          </p>
-          <p className="text-base font-semibold opacity-90 leading-snug mb-8 underline underline-offset-4 decoration-white/60">
+          <p className="text-2xl font-medium opacity-90 leading-snug mb-8">
             One Pass. Every Fitness Experience in your city.
           </p>
 
@@ -271,9 +265,7 @@ export default function Login() {
               <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold text-2xl shrink-0">F</div>
               <span className="font-bold text-2xl tracking-tight">Fitnex</span>
             </div>
-            <p className="text-sm text-muted-foreground mb-1">The Future of Fitness</p>
-            <p className="text-xs text-muted-foreground/70 mb-1">Discover. Book. Train. Repeat.</p>
-            <p className="text-xs text-muted-foreground mb-3 underline underline-offset-2">One Pass. Every Fitness Experience in your city.</p>
+            <p className="text-sm text-muted-foreground mb-3">One Pass. Every Fitness Experience in your city.</p>
             <div className="flex gap-1.5 flex-wrap mb-2">
               {["🏋️ Gym","🧘 Yoga","⚽ Football","🏏 Cricket","🥊 Boxing","🏊 Swimming"].map((a) => (
                 <span key={a} className="text-xs bg-orange-50 text-orange-700 border border-orange-200 px-2 py-0.5 rounded-full font-medium">{a}</span>
