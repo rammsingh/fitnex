@@ -6,32 +6,30 @@
   --color-bg: var(--slide-bg);
   --color-text: var(--slide-text);
   --color-muted: var(--slide-muted);
-  --color-sand: var(--slide-sand);
-  --color-sky: var(--slide-sky);
-  --color-peach: var(--slide-peach);
-  --color-lilac: var(--slide-lilac);
+  --color-card: var(--slide-card);
+  --color-card-alt: var(--slide-card-alt);
+  --color-orange: var(--slide-orange);
+  --color-navy: var(--slide-navy);
   --font-display: var(--font-display-family);
   --font-body: var(--font-body-family);
 }
 
 :root {
-  --slide-primary: #2d3748;
-  --slide-accent: #ffbca6;
-  --slide-bg: #fdfcfb;
-  --slide-text: #1a202c;
-  --slide-muted: #718096;
-  --slide-sand: #f4e8c1;
-  --slide-sky: #aed9e0;
-  --slide-peach: #ffbca6;
-  --slide-lilac: #c8b6ff;
-  --font-display-family: "DM Sans", sans-serif;
-  --font-body-family: "DM Sans", sans-serif;
-  color-scheme: light;
+  --slide-primary: #ffffff;
+  --slide-accent: #FF6B00;
+  --slide-bg: #0B1F3A;
+  --slide-text: #ffffff;
+  --slide-muted: #8b9bb4;
+  --slide-card: #162A4A;
+  --slide-card-alt: #1E3560;
+  --slide-orange: #FF6B00;
+  --slide-navy: #0B1F3A;
+  --font-display-family: "DM Sans", "Noto Sans", sans-serif;
+  --font-body-family: "Noto Sans", "Noto Sans Devanagari", sans-serif;
+  color-scheme: dark;
 }
 
-html,
-body,
-#root {
+html, body, #root {
   width: 100%;
   height: 100%;
   margin: 0;
