@@ -47,3 +47,15 @@ id = "QJw1oPqtbb1pXHNbMcpuR"
 uri = "file://exports/fitnex-source-code.zip"
 type = "unspecified"
 title = "Fitnex — Complete Source Code"
+
+[[outputs]]
+id = "XCqzVQxCctF9TVd7CvxSM"
+uri = "file://.local/outputs/Fitnex-Partner-Deck.pdf"
+type = "pdf"
+title = "Fitnex — Partner Deck (PDF)"
+
+[[outputs]]
+id = "or4YiX39Yh1za37zNEyB5"
+uri = "file://.local/outputs/Fitnex-User-Deck.pdf"
+type = "pdf"
+title = "Fitnex — User Deck (PDF)"
