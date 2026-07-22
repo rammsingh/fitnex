@@ -1,0 +1,31 @@
+kind = "slides"
+previewPath = "/fitnex-partners-deck/"
+title = "Fitnex — Partner Deck"
+version = "1.0.0"
+id = "artifacts/fitnex-partners-deck"
+router = "path"
+
+[[integratedSkills]]
+name = "slides"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/fitnex-partners-deck/" ]
+localPort = 20066
+
+[services.development]
+run = "pnpm --filter @workspace/fitnex-partners-deck run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/fitnex-partners-deck", "run", "build" ]
+publicDir = "artifacts/fitnex-partners-deck/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "20066"
+BASE_PATH = "/fitnex-partners-deck/"

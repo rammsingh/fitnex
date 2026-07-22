@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-primary: var(--slide-primary);
+  --color-accent: var(--slide-accent);
+  --color-bg: var(--slide-bg);
+  --color-text: var(--slide-text);
+  --color-muted: var(--slide-muted);
+  --color-sand: var(--slide-sand);
+  --color-sky: var(--slide-sky);
+  --color-peach: var(--slide-peach);
+  --color-lilac: var(--slide-lilac);
+  --font-display: var(--font-display-family);
+  --font-body: var(--font-body-family);
+}
+
+:root {
+  --slide-primary: #2d3748;
+  --slide-accent: #ffbca6;
+  --slide-bg: #fdfcfb;
+  --slide-text: #1a202c;
+  --slide-muted: #718096;
+  --slide-sand: #f4e8c1;
+  --slide-sky: #aed9e0;
+  --slide-peach: #ffbca6;
+  --slide-lilac: #c8b6ff;
+  --font-display-family: "DM Sans", sans-serif;
+  --font-body-family: "DM Sans", sans-serif;
+  color-scheme: light;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--slide-bg);
+  color: var(--slide-text);
+}
+
+.slide {
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.slide-viewer {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}

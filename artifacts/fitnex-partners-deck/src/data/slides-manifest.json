@@ -1,0 +1,66 @@
+[
+  {
+    "id": "a1b2c3d4-0001-4a01-9c01-111111111101",
+    "position": 1,
+    "filepath": "src/pages/slides/TitleSlide.tsx",
+    "title": "Fitnex for Partners",
+    "description": "Title slide with tagline and company name",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a1b2c3d4-0002-4a02-9c02-111111111102",
+    "position": 2,
+    "filepath": "src/pages/slides/TheProblem.tsx",
+    "title": "The Problem",
+    "description": "Three pain points for gym and studio owners",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a1b2c3d4-0003-4a03-9c03-111111111103",
+    "position": 3,
+    "filepath": "src/pages/slides/WhatFitnexDoes.tsx",
+    "title": "What Fitnex Does",
+    "description": "Platform overview for partners",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a1b2c3d4-0004-4a04-9c04-111111111104",
+    "position": 4,
+    "filepath": "src/pages/slides/YourPartnerHub.tsx",
+    "title": "Your Partner Hub",
+    "description": "Partner tools: listings, bookings, QR check-in, earnings",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a1b2c3d4-0005-4a05-9c05-111111111105",
+    "position": 5,
+    "filepath": "src/pages/slides/TransparentEarnings.tsx",
+    "title": "Transparent Earnings",
+    "description": "Commission structure and settlement transparency",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a1b2c3d4-0006-4a06-9c06-111111111106",
+    "position": 6,
+    "filepath": "src/pages/slides/BuiltInMarketing.tsx",
+    "title": "Built-In Marketing",
+    "description": "Welcome bonus, referrals, and AI Content Studio",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a1b2c3d4-0007-4a07-9c07-111111111107",
+    "position": 7,
+    "filepath": "src/pages/slides/GettingStarted.tsx",
+    "title": "Getting Started",
+    "description": "Three steps to onboard as a partner",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a1b2c3d4-0008-4a08-9c08-111111111108",
+    "position": 8,
+    "filepath": "src/pages/slides/PartnerWithFitnex.tsx",
+    "title": "Partner With Fitnex",
+    "description": "Closing slide with contact details",
+    "speakerNotes": ""
+  }
+]
