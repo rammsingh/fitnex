@@ -41,3 +41,9 @@ id = "rvo3zyfng4tGgnJWFyD4X"
 uri = "file://fitbharat-full-code.tar.gz"
 type = "unspecified"
 title = "FitBharat — Full Source Code"
+
+[[outputs]]
+id = "QJw1oPqtbb1pXHNbMcpuR"
+uri = "file://exports/fitnex-source-code.zip"
+type = "unspecified"
+title = "Fitnex — Complete Source Code"
