@@ -43,7 +43,7 @@ export const RequestOtpBody = zod.object({
 
 export const RequestOtpResponse = zod.object({
   sent: zod.boolean(),
-  devOtp: zod.string().describe('Mock OTP returned in dev (always \"123456\")'),
+  devOtp: zod.string().describe('Mock OTP returned in dev (always \"802216\")'),
   isNewUser: zod
     .boolean()
     .describe(
@@ -143,7 +143,14 @@ export const TopupWalletResponse = zod.object({
 export const GetLedgerResponseItem = zod.object({
   id: zod.string(),
   amount: zod.number(),
-  type: zod.enum(["TOPUP", "BOOKING", "REFUND", "BONUS", "REFERRAL_BONUS", "PARTNER_PAYOUT"]),
+  type: zod.enum([
+    "TOPUP",
+    "BOOKING",
+    "REFUND",
+    "BONUS",
+    "REFERRAL_BONUS",
+    "PARTNER_PAYOUT",
+  ]),
   balanceAfter: zod.number(),
   description: zod.string().optional(),
   createdAt: zod.coerce.date(),

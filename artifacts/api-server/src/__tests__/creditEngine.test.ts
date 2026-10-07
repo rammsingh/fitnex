@@ -29,8 +29,8 @@ describe("Credit Engine — Constants", () => {
     expect(REFERRAL_BONUS).toBe(10);
   });
 
-  it("mock OTP is 567890", () => {
-    expect(MOCK_OTP).toBe("567890");
+  it("mock OTP is 802216", () => {
+    expect(MOCK_OTP).toBe("802216");
   });
 });
 
@@ -86,8 +86,8 @@ describe("isValidPhone", () => {
 // ── isValidOtp ─────────────────────────────────────────────────────────────
 
 describe("isValidOtp", () => {
-  it("accepts the default mock OTP 567890", () => {
-    expect(isValidOtp("567890")).toBe(true);
+  it("accepts the default mock OTP 802216", () => {
+    expect(isValidOtp("802216")).toBe(true);
   });
 
   it("rejects wrong OTP", () => {

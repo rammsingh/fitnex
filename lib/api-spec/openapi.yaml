@@ -873,7 +873,7 @@ components:
           type: boolean
         devOtp:
           type: string
-          description: Mock OTP returned in dev (always "123456")
+          description: Mock OTP returned in dev (always "802216")
         isNewUser:
           type: boolean
           description: True if no account exists for this phone number (show registration form)
