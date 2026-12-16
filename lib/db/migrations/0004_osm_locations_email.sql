@@ -1,0 +1,1 @@
+ALTER TABLE "osm_locations" ADD COLUMN IF NOT EXISTS "email" text NOT NULL DEFAULT '';

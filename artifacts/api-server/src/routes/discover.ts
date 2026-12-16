@@ -170,7 +170,8 @@ router.post("/discover/promo-bulk-email", requireRole(["ADMIN", "MARKETING"]), a
 
   const sent = results.filter((r) => r.ok).length;
   const failed = results.filter((r) => !r.ok).length;
-  res.json({ sent, failed, results });
+  const smtpConfigured = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+  res.json({ sent, failed, smtpConfigured, results });
 });
 
 /**

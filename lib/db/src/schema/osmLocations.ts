@@ -11,6 +11,7 @@ export const osmLocationsTable = pgTable(
     address:   text("address").notNull().default(""),
     pincode:   text("pincode"),
     phone:     text("phone").notNull().default(""),
+    email:     text("email").notNull().default(""),
     website:   text("website").notNull().default(""),
     ownerName: text("owner_name"),
     source:    text("source").notNull().default("osm"),

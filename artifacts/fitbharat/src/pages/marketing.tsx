@@ -249,22 +249,60 @@ async function queryLocalByCity(
 }
 
 /* ── Email defaults ─────────────────────────────────────────────────── */
-const DEFAULT_EMAIL_SUBJECT = "Boost your gym's reach with Fitnex 🚀";
+const DEFAULT_EMAIL_SUBJECT = "Turn Your Gym's Idle Hours into Additional Revenue with FitNex";
 const DEFAULT_EMAIL_BODY = `Hi {ownerName},
 
-I hope you're having a high-energy week!
+Greetings from RKS Global AI Consulting Pvt. Ltd.!
 
-We're reaching out from RKS Global AI Consulting regarding our platform, Fitnex — an enterprise-scale fitness aggregator connecting premium fitness centers with active enthusiasts across Delhi NCR, Mumbai, and Bengaluru.
+We are introducing FitNex – One Pass. Every Fitness Experience, a fitness aggregator platform that helps gyms, yoga studios and fitness centres attract more customers and generate additional revenue from their underutilized capacity.
 
-📍 <b>Increased Footfall:</b> We direct users looking for gyms near them straight to your doorstep.
-💳 <b>Seamless Payments:</b> Credit-based payout logic ensures you get paid accurately and on time.
-🤖 <b>AI-Driven Visibility:</b> Your facility stands out to the right demographic.
+Have you ever considered earning from the hours when your gym is relatively empty?
 
-Are you open to a brief <b>5-minute chat</b> next week to discuss how we can drive more members to your club?
+Most gyms experience peak demand during morning and evening hours, while afternoons and other off-peak periods often remain underutilized.
+
+With FitNex, you can turn these idle hours into an additional revenue opportunity!
+
+How FitNex helps your fitness business:
+
+1. Monetize Your Idle Gym Hours
+- List your available slots on an hourly basis.
+- Make your gym available during less busy hours, such as afternoons.
+- Reach people who prefer flexible workout timings, including work-from-home professionals and homemakers.
+
+2. You Control Your Pricing
+- Decide your own hourly slot prices.
+- Offer attractive off-peak pricing to encourage more bookings.
+- Control slot availability, capacity and timings.
+- Keep your regular membership pricing and business operations under your control.
+
+3. Reach New Customers
+- Get visibility among people searching for gyms and fitness facilities nearby.
+- Attract customers who may not want a full-time membership.
+- Introduce your facility to potential long-term members.
+
+4. Beyond Gyms
+FitNex also supports yoga studios and other fitness businesses, helping them utilize available capacity and reach new customers.
+
+5. Future Membership Opportunities
+You can also explore additional membership-based business opportunities through our separate membership plans, with commercial terms discussed individually.
+
+Why let your gym remain underutilized for several hours when those hours could generate additional revenue?
+
+Join FitNex and make your available fitness slots work for your business.
+
+If you are interested, simply reply to this email with "Interested". Our team will connect with you personally to explain the platform, partnership model, commercial benefits and onboarding process.
+
+We look forward to partnering with you!
 
 Best regards,
-<b>The Fitnex Team</b>
-RKS Global AI Consulting Pvt Ltd`;
+
+The FitNex Partnership Team
+RKS Global AI Consulting Pvt. Ltd.
+Website: https://fitnex.co.in/
+Email: {companyEmail}
+Phone/WhatsApp: {contactNumber}
+
+FitNex – One Pass. Every Fitness Experience.`;
 
 /* ── Rich Text Toolbar ──────────────────────────────────────────────── */
 function RichTextToolbar({ textareaRef, onChange }: {
@@ -1113,16 +1151,490 @@ function AddLeadDialog({ open, onClose, prefill }: { open: boolean; onClose: () 
   );
 }
 
+interface OutreachTarget {
+  key: string;
+  osmId?: number;
+  leadId?: string | null;
+  name: string;
+  type: string;
+  address: string;
+  city: string;
+  pincode: string;
+  phone: string;
+  email: string;
+  website?: string;
+  ownerName: string;
+  lat?: number;
+  lng?: number;
+}
+
+function normalizeWaPhone(raw?: string | null): string {
+  if (!raw) return "";
+  let d = raw.replace(/\D/g, "");
+  if (d.startsWith("0") && d.length === 11) d = d.slice(1);
+  if (d.length === 10) return `91${d}`;
+  if (d.length >= 11 && d.length <= 14) return d;
+  return "";
+}
+
+const DEFAULT_WA_TEMPLATES: Record<"en" | "hinglish" | "hi", string> = {
+  en: `Hello {ownerName} ji! 👋
+
+Greetings from *FitNex – RKS Global AI Consulting Pvt. Ltd.*
+
+We have an exciting opportunity for gyms, yoga studios and fitness centres to generate additional income from their unused capacity.
+
+🏋️ *Is your gym relatively empty during afternoon hours?*
+
+Most gyms are busy in the morning and evening, but several hours during the day remain underutilized.
+
+With *FitNex*, you can:
+
+✅ List your available gym slots on an hourly basis.
+
+✅ Decide your own slot timings, capacity and pricing.
+
+✅ Offer attractive afternoon prices to attract work-from-home professionals, homemakers and flexible-timing fitness enthusiasts.
+
+✅ Get discovered by customers searching for nearby gyms and fitness centres.
+
+✅ Convert first-time visitors into potential long-term members.
+
+*Your gym, your timings, your pricing!*
+
+You can also explore separate membership-based partnership opportunities.
+
+Why leave your available slots unused when they could generate additional revenue?
+
+Interested in joining FitNex?
+
+Just reply *INTERESTED* and our team will personally connect with you to explain the partnership model and benefits.
+
+🌐 https://fitnex.co.in/
+
+*FitNex – One Pass. Every Fitness Experience.*
+
+RKS Global AI Consulting Pvt. Ltd.`,
+  hinglish: `Hello {ownerName} ji! 👋
+
+*Your Idle Gym Hours Can Become Your Additional Revenue Stream!*
+सुबह और शाम के अलावा दोपहर के खाली समय को भी कमाई का अवसर बनाइए।
+
+Greetings from *FitNex – RKS Global AI Consulting Pvt. Ltd.*
+
+🏋️ *Kya aapke gym ke afternoon ya off-peak hours khali rehte hain?*
+
+*FitNex* ke saath aap apne unused gym slots se extra income kama sakte hain:
+
+✅ *1. Hourly Slot Booking:* Apne khali afternoon & off-peak hours ko hourly slots mein list karein.
+✅ *2. Full Owner Control:* Slot timing, capacity aur hourly pricing aap khud set aur control karte hain — aapki regular membership par koi asar nahi.
+✅ *3. Off-Peak Revenue Opportunity:* Work-from-home professionals aur flexible users se extra कमाई karein.
+✅ *4. New Customer Acquisition:* Naye local log aapka gym try karte hain aur long-term members ban sakte hain.
+✅ *5. Gym, Yoga & Fitness Centres:* Gyms, yoga studios aur sabhi fitness centres ke liye easy partnership.
+
+*Your gym, your timings, your pricing!*
+
+Join karne ke liye bas *INTERESTED* reply karein — humari team aapko call karke pura model explain karegi.
+
+🌐 https://fitnex.co.in/
+*FitNex – One Pass. Every Fitness Experience.*`,
+  hi: `नमस्ते {ownerName} जी! 👋
+
+*सुबह और शाम के अलावा दोपहर के खाली समय को भी कमाई का अवसर बनाइए!*
+*(Your Idle Gym Hours Can Become Your Additional Revenue Stream!)*
+
+*FitNex – RKS Global AI Consulting Pvt. Ltd.* की ओर से सादर नमस्कार।
+
+🏋️ क्या सुबह और शाम की भीड़ के बाद दोपहर के घंटों में आपका जिम खाली रहता है?
+
+*FitNex* के साथ जुड़कर अपने जिम, योग स्टूडियो या फिटनेस सेंटर के खाली समय से अतिरिक्त कमाई करें:
+
+✅ *1. Hourly Slot Booking:* अपने उपलब्ध समय को घंटे (Hourly Slot) के हिसाब से लिस्ट करें।
+✅ *2. पूरा नियंत्रण आपके पास:* स्लॉट का समय, क्षमता (Capacity) और कीमत (Pricing) आप खुद तय करते हैं।
+✅ *3. Off-Peak Hours से अतिरिक्त कमाई:* दोपहर के खाली समय में नए ग्राहकों से अतिरिक्त आय कमाएं।
+✅ *4. नए ग्राहक (New Customer Acquisition):* आस-पास के नए लोग आपका जिम अनुभव कर सकते हैं और नियमित मेंबर बन सकते हैं।
+✅ *5. Gym, Yoga और सभी Fitness Centres के लिए पार्टनरशिप:* अलग मेंबरशिप प्लान और कमर्शियल अवसर भी उपलब्ध।
+
+जुड़ने के लिए बस *INTERESTED* लिखकर रिप्लाई करें — हमारी टीम आपसे संपर्क करके पूरी जानकारी देगी।
+
+🌐 https://fitnex.co.in/
+*FitNex – One Pass. Every Fitness Experience.*`,
+};
+
+const DEFAULT_EMAIL_TEMPLATES: Record<"en" | "hinglish" | "hi", { subject: string; body: string }> = {
+  en: { subject: DEFAULT_EMAIL_SUBJECT, body: DEFAULT_EMAIL_BODY },
+  hinglish: {
+    subject: "Apne Gym ke Khali Afternoon Hours se Extra Income Kamaiye – FitNex",
+    body: `Hi {ownerName},
+
+Your Idle Gym Hours Can Become Your Additional Revenue Stream!
+सुबह और शाम के अलावा दोपहर के खाली समय को भी कमाई का अवसर बनाइए।
+
+Greetings from RKS Global AI Consulting Pvt. Ltd.!
+
+FitNex – One Pass. Every Fitness Experience gyms, yoga studios aur fitness centres ko apne khali afternoon aur off-peak hours se extra revenue kamane mein madad karta hai.
+
+1. Hourly Slot Booking: Apne available slots ko hourly basis par list karein.
+2. Owner Controls Pricing & Availability: Slot price, timing aur capacity puri tarah aapke control mein rehti hai.
+3. Off-Peak Revenue Opportunity: Morning-evening ke alawa afternoon ke idle hours se additional income kamaiye.
+4. New Customer Acquisition: Flexible pass users aapke facility ko discover karte hain aur long-term member ban sakte hain.
+5. Gym, Yoga & Fitness Centres Partnership: Separate membership plans ke commercial benefits bhi discuss kiye ja sakte hain.
+
+Interested hain? Bas "Interested" reply karein aur humari team aapse personally connect karegi.
+
+Best regards,
+The FitNex Partnership Team
+RKS Global AI Consulting Pvt. Ltd.
+Website: https://fitnex.co.in/
+Email: {companyEmail}
+Phone/WhatsApp: {contactNumber}`,
+  },
+  hi: {
+    subject: "सुबह-शाम के अलावा दोपहर के खाली समय से अतिरिक्त कमाई करें – FitNex",
+    body: `नमस्ते {ownerName} जी,
+
+सुबह और शाम के अलावा दोपहर के खाली समय को भी कमाई का अवसर बनाइए!
+(Your Idle Gym Hours Can Become Your Additional Revenue Stream!)
+
+RKS Global AI Consulting Pvt. Ltd. की ओर से नमस्कार।
+
+FitNex का उद्देश्य सिर्फ नए मेंबर लाना ही नहीं, बल्कि सुबह और शाम की व्यस्तता के बाद दोपहर के खाली पड़े जिम समय को भी आपके लिए कमाई का एक नया स्रोत बनाना है।
+
+FitNex से आपके फिटनेस बिज़नेस को लाभ:
+
+1. Hourly Slot Booking: अपने खाली समय (जैसे दोपहर) को घंटे के स्लॉट के रूप में लिस्ट करें।
+2. कीमत और समय पर पूरा नियंत्रण: हर स्लॉट का किराया, समय और क्षमता (Capacity) आप खुद तय करते हैं।
+3. Off-Peak Hours से अतिरिक्त आय: बिना नियमित मेंबरशिप को प्रभावित किए खाली समय से अतिरिक्त कमाई करें।
+4. नए ग्राहकों तक पहुंच: आस-पास के ग्राहक आपका जिम आसानी से खोज और बुक कर सकते हैं।
+5. Gym, Yoga और अन्य Fitness Centres के लिए पार्टनरशिप: अलग मेंबरशिप प्लान और कमर्शियल अवसर व्यक्तिगत रूप से साझा किए जाएंगे।
+
+यदि आप जुड़ने में रुचि रखते हैं, तो इस ईमेल पर "Interested" लिखकर जवाब दें।
+
+सादर,
+The FitNex Partnership Team
+RKS Global AI Consulting Pvt. Ltd.
+Website: https://fitnex.co.in/
+Email: {companyEmail}
+Phone/WhatsApp: {contactNumber}`,
+  },
+};
+
 /* ── Lead Discovery Tab ─────────────────────────────────────────────── */
 function LeadDiscovery() {
-  const [pincode, setPincode]         = useState("");
-  const [typeFilter, setTypeFilter]   = useState<string>("ALL");
-  const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [listMode, setListMode]                   = useState<"ALL_DB" | "CRM_LEADS" | "ONBOARDED_PARTNERS">("ALL_DB");
+  const [pincode, setPincode]                     = useState("");
+  const [searchQ, setSearchQ]                     = useState("");
+  const [typeFilter, setTypeFilter]               = useState<string>("ALL");
+  const [statusFilter, setStatusFilter]           = useState<string>("ALL");
+  const [partnerStatusFilter, setPartnerStatusFilter] = useState<"ALL" | "NEW_PROSPECT" | "LEAD" | "ONBOARDED_PARTNER">("ALL");
+  const [dbPage, setDbPage]                       = useState(0);
+  const DB_PAGE_SIZE = 50;
   const [addOpen, setAddOpen]         = useState(false);
   const [prefill, setPrefill]         = useState<Partial<typeof EMPTY_FORM> | undefined>(undefined);
   const [invitingId, setInvitingId]   = useState<string | null>(null);
   const [invitedIds, setInvitedIds]   = useState<Set<string>>(new Set());
+  const [selectedMap, setSelectedMap] = useState<Record<string, OutreachTarget>>({});
+
+  // Multi-select Email Outreach Dialog state
+  const [multiEmailOpen, setMultiEmailOpen]         = useState(false);
+  const [multiEmails, setMultiEmails]               = useState<Record<string, string>>({});
+  const [multiOwners, setMultiOwners]               = useState<Record<string, string>>({});
+  const [multiWebsites, setMultiWebsites]           = useState<Record<string, string>>({});
+  const [enrichingKeys, setEnrichingKeys]           = useState<Set<string>>(new Set());
+  const [enrichNote, setEnrichNote]                 = useState<string | null>(null);
+  const [savingContacts, setSavingContacts]         = useState(false);
+  const [multiEmailLang, setMultiEmailLang]         = useState<"en" | "hinglish" | "hi">("en");
+  const [multiSubject, setMultiSubject]             = useState(DEFAULT_EMAIL_SUBJECT);
+  const [multiBody, setMultiBody]                   = useState(DEFAULT_EMAIL_BODY);
+  const [companyEmail, setCompanyEmail]             = useState("sales@rksglobal.co.in");
+  const [contactNumber, setContactNumber]           = useState("+91-XXXXXXXXXX");
+  const [multiSending, setMultiSending]             = useState(false);
+  const [multiEmailStatus, setMultiEmailStatus]     = useState<{ sent: number; failed: number; smtpConfigured?: boolean; error?: string } | null>(null);
+
+  // Multi-select WhatsApp Outreach Dialog state
+  const [waOpen, setWaOpen]                         = useState(false);
+  const [waPhones, setWaPhones]                     = useState<Record<string, string>>({});
+  const [waLang, setWaLang]                         = useState<"en" | "hinglish" | "hi">("en");
+  const [waMessage, setWaMessage]                   = useState(DEFAULT_WA_TEMPLATES.en);
+  const [waLaunchedKeys, setWaLaunchedKeys]         = useState<Set<string>>(new Set());
   const qc = useQueryClient();
+
+  const toggleSelectTarget = (target: OutreachTarget) => {
+    setSelectedMap((prev) => {
+      const next = { ...prev };
+      if (next[target.key]) delete next[target.key];
+      else next[target.key] = target;
+      return next;
+    });
+  };
+
+  const selectedTargets = Object.values(selectedMap);
+
+  const openMultiEmailFor = (targets: OutreachTarget[]) => {
+    if (targets.length === 0) return;
+    const emails: Record<string, string> = {};
+    const owners: Record<string, string> = {};
+    const sites: Record<string, string> = {};
+    const mapPatch: Record<string, OutreachTarget> = {};
+    for (const t of targets) {
+      mapPatch[t.key] = t;
+      emails[t.key] = t.email || "";
+      owners[t.key] = t.ownerName || "";
+      sites[t.key]  = t.website || "";
+    }
+    setSelectedMap((prev) => ({ ...prev, ...mapPatch }));
+    setMultiEmails((prev) => ({ ...emails, ...prev }));
+    setMultiOwners((prev) => ({ ...owners, ...prev }));
+    setMultiWebsites((prev) => ({ ...sites, ...prev }));
+    setEnrichNote(null);
+    setMultiSubject(DEFAULT_EMAIL_SUBJECT);
+    setMultiBody(DEFAULT_EMAIL_BODY);
+    setMultiEmailStatus(null);
+    setMultiEmailOpen(true);
+  };
+
+  const handleSaveContactsToDb = async (quiet = false): Promise<number> => {
+    const items = selectedTargets
+      .filter((t) => (t.osmId !== undefined || t.leadId) && (
+        (multiEmails[t.key] ?? "").trim() ||
+        (multiOwners[t.key] ?? "").trim() ||
+        (multiWebsites[t.key] ?? "").trim()
+      ))
+      .map((t) => {
+        const emailVal = (multiEmails[t.key] ?? "").trim();
+        const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal) ? emailVal : undefined;
+        return {
+          osmId:     t.osmId,
+          leadId:    t.leadId || undefined,
+          email:     validEmail,
+          ownerName: (multiOwners[t.key] ?? "").trim() || undefined,
+          website:   (multiWebsites[t.key] ?? "").trim() || undefined,
+        };
+      })
+      .filter((x) => x.email || x.ownerName || x.website);
+
+    if (items.length === 0) {
+      if (!quiet) setEnrichNote("Enter a valid Email ID, Website, or Owner Name before saving to database.");
+      return 0;
+    }
+
+    setSavingContacts(true);
+    try {
+      const r = await fetch("/api/osm/save-contacts", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items }),
+      });
+      const d = await r.json();
+      if (r.ok) {
+        qc.invalidateQueries({ queryKey: ["osm-directory"] });
+        qc.invalidateQueries({ queryKey: getGetLeadsQueryKey() });
+        if (!quiet) setEnrichNote(`Saved ${d.savedCount ?? items.length} contact record(s) to PostgreSQL for future campaigns.`);
+        return d.savedCount ?? items.length;
+      }
+      if (!quiet) setEnrichNote(d.error || "Failed to save contact details.");
+      return 0;
+    } catch {
+      if (!quiet) setEnrichNote("Network error while saving contacts.");
+      return 0;
+    } finally {
+      setSavingContacts(false);
+    }
+  };
+
+  const handleEnrichContacts = async (targets: OutreachTarget[]) => {
+    if (targets.length === 0) return;
+    setEnrichNote(null);
+    setEnrichingKeys((prev) => new Set([...prev, ...targets.map((t) => t.key)]));
+    let foundEmails = 0;
+    let foundSites = 0;
+    let googlePlacesConfigured = true;
+    try {
+      for (const t of targets) {
+        const resp = await fetch("/api/osm/enrich-contact", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            osmId:   t.osmId,
+            leadId:  t.leadId || undefined,
+            name:    t.name,
+            city:    t.city,
+            pincode: t.pincode,
+            website: (multiWebsites[t.key] ?? t.website ?? "").trim() || undefined,
+            lat:     t.lat,
+            lng:     t.lng,
+          }),
+        });
+        if (!resp.ok) continue;
+        const data = await resp.json();
+        if (data.googlePlacesConfigured === false) googlePlacesConfigured = false;
+        if (data.email) {
+          foundEmails++;
+          setMultiEmails((prev) => ({ ...prev, [t.key]: data.email }));
+        }
+        if (data.website) {
+          foundSites++;
+          setMultiWebsites((prev) => ({ ...prev, [t.key]: data.website }));
+        }
+      }
+      qc.invalidateQueries({ queryKey: ["osm-directory"] });
+      qc.invalidateQueries({ queryKey: getGetLeadsQueryKey() });
+      const parts = [
+        `Checked ${targets.length} gym(s): found ${foundEmails} public email(s) & ${foundSites} website(s).`,
+      ];
+      if (!googlePlacesConfigured) {
+        parts.push("Tip: Google Places API key is not configured yet — use the \"Google\" link beside any gym or paste its website URL and click \"Scan Site\" to extract & save its email.");
+      }
+      setEnrichNote(parts.join(" "));
+    } catch {
+      setEnrichNote("Lookup encountered a network issue. Use the Google search link beside each gym to look up its official email.");
+    } finally {
+      setEnrichingKeys((prev) => {
+        const next = new Set(prev);
+        targets.forEach((t) => next.delete(t.key));
+        return next;
+      });
+    }
+  };
+
+  const openWhatsAppFor = (targets: OutreachTarget[]) => {
+    if (targets.length === 0) return;
+    const phones: Record<string, string> = {};
+    const mapPatch: Record<string, OutreachTarget> = {};
+    for (const t of targets) {
+      mapPatch[t.key] = t;
+      phones[t.key] = t.phone || "";
+    }
+    setSelectedMap((prev) => ({ ...prev, ...mapPatch }));
+    setWaPhones((prev) => ({ ...phones, ...prev }));
+    setWaLaunchedKeys(new Set());
+    setWaOpen(true);
+  };
+
+  const handleSendMultiEmail = async () => {
+    const items = selectedTargets
+      .filter((t) => (multiEmails[t.key] ?? t.email ?? "").trim())
+      .map((t) => {
+        const owner = (multiOwners[t.key] ?? t.ownerName ?? "").trim();
+        return {
+          to: (multiEmails[t.key] ?? t.email).trim(),
+          facilityName: t.name,
+          facilityAddress: t.address,
+          ownerName: owner || undefined,
+          city: t.city,
+          body: multiBody
+            .replace(/\{ownerName\}/g, owner || "Gym Partner")
+            .replace(/\{facilityName\}/g, t.name)
+            .replace(/\{city\}/g, t.city)
+            .replace(/\{companyEmail\}/g, companyEmail.trim() || "sales@rksglobal.co.in")
+            .replace(/\{contactNumber\}/g, contactNumber.trim() || "Reply via email"),
+        };
+      });
+    if (items.length === 0) {
+      setMultiEmailStatus({ sent: 0, failed: 0, error: "Enter at least one valid recipient email address below." });
+      return;
+    }
+    setMultiSending(true);
+    setMultiEmailStatus(null);
+    try {
+      await handleSaveContactsToDb(true);
+      const r = await fetch("/api/discover/promo-bulk-email", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items,
+          subject: multiSubject.trim() || DEFAULT_EMAIL_SUBJECT,
+          body: multiBody,
+        }),
+      });
+      const data = await r.json();
+      if (!r.ok) {
+        setMultiEmailStatus({ sent: 0, failed: items.length, error: data.error || "Email send failed" });
+        return;
+      }
+      setMultiEmailStatus({ sent: data.sent ?? 0, failed: data.failed ?? 0, smtpConfigured: data.smtpConfigured });
+    } catch {
+      setMultiEmailStatus({ sent: 0, failed: items.length, error: "Network error while sending marketing emails." });
+    } finally {
+      setMultiSending(false);
+    }
+  };
+
+  const { data: dbDirectory, isLoading: dbLoading } = useQuery<{
+    total: number;
+    totalCount: number;
+    offset: number;
+    summaryCounts?: {
+      onboardedPartners: number;
+      crmLeads: number;
+    };
+    results: Array<{
+      id: string;
+      name: string;
+      type: string;
+      city: string;
+      region: string;
+      address: string | null;
+      pincode: string | null;
+      phone: string | null;
+      email?: string | null;
+      website?: string | null;
+      ownerName: string | null;
+      source: string | null;
+      verified: boolean;
+      lat?: number;
+      lng?: number;
+      relationshipStatus?: "ONBOARDED_PARTNER" | "LEAD" | "NEW_PROSPECT";
+      onboardedFacilityId?: string | null;
+      leadId?: string | null;
+      leadStatus?: "DISCOVERED" | "INVITED" | "REGISTERED" | null;
+      leadEmail?: string | null;
+    }>;
+  }>({
+    queryKey: ["osm-directory", searchQ, pincode, typeFilter, partnerStatusFilter, dbPage],
+    enabled: listMode === "ALL_DB",
+    queryFn: async () => {
+      const p = new URLSearchParams();
+      if (pincode.trim()) p.set("pincode", pincode.trim());
+      if (searchQ.trim()) p.set("q", searchQ.trim());
+      if (typeFilter !== "ALL") p.set("type", typeFilter);
+      if (partnerStatusFilter !== "ALL") p.set("partnerStatus", partnerStatusFilter);
+      p.set("limit", String(DB_PAGE_SIZE));
+      p.set("offset", String(dbPage * DB_PAGE_SIZE));
+      const r = await fetch(`/api/osm/facilities?${p.toString()}`, { credentials: "include" });
+      if (!r.ok) throw new Error("Failed to load database facilities");
+      return r.json();
+    },
+  });
+
+  const { data: partnersDirectory, isLoading: partnersLoading } = useQuery<{
+    total: number;
+    results: Array<{
+      id: string;
+      name: string;
+      type: string;
+      address: string;
+      city: string;
+      baseCreditCost: number;
+      rating: number;
+      ownerName: string | null;
+      ownerPhone: string | null;
+      ownerEmail: string | null;
+    }>;
+  }>({
+    queryKey: ["osm-partners", searchQ, typeFilter],
+    queryFn: async () => {
+      const p = new URLSearchParams();
+      if (searchQ.trim()) p.set("q", searchQ.trim());
+      if (typeFilter !== "ALL") p.set("type", typeFilter);
+      const r = await fetch(`/api/osm/partners?${p.toString()}`, { credentials: "include" });
+      if (!r.ok) return { total: 0, results: [] };
+      return r.json();
+    },
+  });
 
   const handleDiscoverAdd = useCallback((p: Partial<LeadPrefill>) => {
     setPrefill({ name: p.name ?? "", type: p.type ?? "GYM", address: p.address ?? "", city: p.city ?? "", pincode: p.pincode ?? "", contactPhone: p.contactPhone ?? "" });
@@ -1193,23 +1705,65 @@ function LeadDiscovery() {
         ))}
       </div>
 
-      {/* Search filters */}
+      {/* Search filters & Dataset view switch */}
       <div className="flex flex-wrap gap-3 items-end">
-        <div className="flex-1 min-w-[140px] space-y-1">
-          <Label className="text-xs">Pin Code</Label>
-          <div className="relative">
-            <MapPin className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
-            <Input
-              value={pincode}
-              onChange={(e) => setPincode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-              placeholder="e.g. 560001"
-              className="pl-7 h-9 text-sm"
-            />
+        <div className="space-y-1 flex flex-col">
+          <Label className="text-xs">View Dataset</Label>
+          <div className="inline-flex flex-wrap rounded-lg border border-yellow-300 bg-yellow-50/70 p-0.5 min-h-9 w-fit">
+            <button
+              type="button"
+              onClick={() => { setListMode("ALL_DB"); setDbPage(0); }}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${listMode === "ALL_DB" ? "bg-yellow-500 text-yellow-950" : "text-muted-foreground hover:text-foreground"}`}
+            >
+              All Database ({(dbDirectory?.totalCount ?? 20252).toLocaleString("en-IN")})
+            </button>
+            <button
+              type="button"
+              onClick={() => setListMode("CRM_LEADS")}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${listMode === "CRM_LEADS" ? "bg-yellow-500 text-yellow-950" : "text-muted-foreground hover:text-foreground"}`}
+            >
+              CRM Leads ({leads.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setListMode("ONBOARDED_PARTNERS")}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${listMode === "ONBOARDED_PARTNERS" ? "bg-emerald-600 text-white" : "text-emerald-800 hover:bg-emerald-100/60"}`}
+            >
+              Active Partners ({partnersDirectory?.total ?? dbDirectory?.summaryCounts?.onboardedPartners ?? 0})
+            </button>
           </div>
         </div>
+        {(listMode === "ALL_DB" || listMode === "ONBOARDED_PARTNERS") && (
+          <div className="flex-1 min-w-[170px] space-y-1">
+            <Label className="text-xs">Search Name / City / Address</Label>
+            <div className="relative">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+              <Input
+                value={searchQ}
+                onChange={(e) => { setSearchQ(e.target.value); setDbPage(0); }}
+                placeholder="e.g. Noida, Gold Gym..."
+                className="pl-7 h-9 text-sm"
+              />
+            </div>
+          </div>
+        )}
+        {listMode !== "ONBOARDED_PARTNERS" && (
+          <div className="flex-1 min-w-[140px] space-y-1">
+            <Label className="text-xs">Pin Code</Label>
+            <div className="relative">
+              <MapPin className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+              <Input
+                value={pincode}
+                onChange={(e) => { setPincode(e.target.value.replace(/\D/g, "").slice(0, 6)); setDbPage(0); }}
+                placeholder="e.g. 560001"
+                className="pl-7 h-9 text-sm"
+              />
+            </div>
+          </div>
+        )}
         <div className="min-w-[130px] space-y-1">
           <Label className="text-xs">Facility Type</Label>
-          <Select value={typeFilter} onValueChange={setTypeFilter}>
+          <Select value={typeFilter} onValueChange={(v) => { setTypeFilter(v); setDbPage(0); }}>
             <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="ALL">All Types</SelectItem>
@@ -1219,18 +1773,40 @@ function LeadDiscovery() {
             </SelectContent>
           </Select>
         </div>
-        <div className="min-w-[140px] space-y-1">
-          <Label className="text-xs">Status</Label>
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">All Statuses</SelectItem>
-              <SelectItem value="DISCOVERED">Discovered</SelectItem>
-              <SelectItem value="INVITED">Invited</SelectItem>
-              <SelectItem value="REGISTERED">Registered</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+        {listMode === "ALL_DB" && (
+          <div className="min-w-[175px] space-y-1">
+            <Label className="text-xs">Relationship Status</Label>
+            <Select
+              value={partnerStatusFilter}
+              onValueChange={(v) => {
+                setPartnerStatusFilter(v as "ALL" | "NEW_PROSPECT" | "LEAD" | "ONBOARDED_PARTNER");
+                setDbPage(0);
+              }}
+            >
+              <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All (New + Leads + Partners)</SelectItem>
+                <SelectItem value="NEW_PROSPECT">✨ New Partner Prospect</SelectItem>
+                <SelectItem value="LEAD">🏷️ CRM Lead (Tracked)</SelectItem>
+                <SelectItem value="ONBOARDED_PARTNER">✅ Onboarded Partner</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+        {listMode === "CRM_LEADS" && (
+          <div className="min-w-[140px] space-y-1">
+            <Label className="text-xs">Status</Label>
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Statuses</SelectItem>
+                <SelectItem value="DISCOVERED">Discovered</SelectItem>
+                <SelectItem value="INVITED">Invited</SelectItem>
+                <SelectItem value="REGISTERED">Registered</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        )}
         <Button
           onClick={() => { setPrefill(undefined); setAddOpen(true); }}
           className="bg-yellow-500 hover:bg-yellow-600 text-yellow-950 h-9"
@@ -1240,8 +1816,468 @@ function LeadDiscovery() {
         </Button>
       </div>
 
-      {/* Leads list */}
-      {isLoading ? (
+      {/* Clear Relationship Identification Legend */}
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-yellow-200 bg-yellow-50/50 px-3 py-2 text-xs">
+        <span className="font-semibold text-yellow-950 mr-1">How to identify:</span>
+        <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 px-2.5 py-0.5 font-medium">
+          <Sparkles className="w-3 h-3" /> New Partner Prospect (Not pitched / not in CRM)
+        </span>
+        <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 text-blue-800 border border-blue-200 px-2.5 py-0.5 font-medium">
+          <Tag className="w-3 h-3" /> Lead (Discovered / Invited / Registered in CRM)
+        </span>
+        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-300 px-2.5 py-0.5 font-medium">
+          <CheckCircle2 className="w-3 h-3" /> Onboarded Partner (Already live &amp; working with FitNex)
+        </span>
+      </div>
+
+      {/* Directory or CRM Leads List */}
+      {listMode === "ALL_DB" ? (
+        dbLoading ? (
+          <div className="flex items-center justify-center py-12 text-muted-foreground">
+            <Loader2 className="w-6 h-6 animate-spin mr-2" />
+            Loading database facilities…
+          </div>
+        ) : (dbDirectory?.results?.length ?? 0) === 0 ? (
+          <Card className="border border-dashed border-yellow-400 bg-yellow-50/50">
+            <CardContent className="py-12 text-center text-muted-foreground">
+              <Building2 className="w-10 h-10 mx-auto mb-3 text-yellow-400" />
+              <p className="font-medium">No matching directory entries found</p>
+              <p className="text-sm mt-1">
+                {partnerStatusFilter === "ONBOARDED_PARTNER"
+                  ? "None of the raw CSV/XLSX/OSM rows match a registered facility directly. Switch to Active Partners to view all live onboarded gyms."
+                  : "Adjust your search, pincode, or facility type filters."}
+              </p>
+              {partnerStatusFilter === "ONBOARDED_PARTNER" && (
+                <Button
+                  size="sm"
+                  onClick={() => setListMode("ONBOARDED_PARTNERS")}
+                  className="mt-4 bg-emerald-600 hover:bg-emerald-700 text-white"
+                >
+                  <UserCheck className="w-4 h-4 mr-1.5" />
+                  View Active Partners ({partnersDirectory?.total ?? dbDirectory?.summaryCounts?.onboardedPartners ?? 0})
+                </Button>
+              )}
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between flex-wrap gap-2 text-xs text-muted-foreground">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span>
+                  Showing <strong>{dbPage * DB_PAGE_SIZE + 1}</strong>–<strong>{dbPage * DB_PAGE_SIZE + (dbDirectory?.results.length ?? 0)}</strong> of{" "}
+                  <strong>{(dbDirectory?.totalCount ?? 0).toLocaleString("en-IN")}</strong> facilities (CSV + XLSX + OSM)
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs border-yellow-300"
+                  onClick={() => {
+                    const pageRows = dbDirectory?.results ?? [];
+                    const allPageSelected = pageRows.length > 0 && pageRows.every((r) => Boolean(selectedMap[`db:${r.id}`]));
+                    setSelectedMap((prev) => {
+                      const next = { ...prev };
+                      for (const r of pageRows) {
+                        const k = `db:${r.id}`;
+                        if (allPageSelected) delete next[k];
+                        else next[k] = {
+                          key: k,
+                          osmId: Number(r.id),
+                          leadId: r.leadId || null,
+                          name: r.name,
+                          type: r.type,
+                          address: r.address || r.city,
+                          city: r.city,
+                          pincode: r.pincode || "",
+                          phone: r.phone || "",
+                          email: r.email || r.leadEmail || "",
+                          website: r.website || "",
+                          ownerName: r.ownerName || "",
+                          lat: r.lat,
+                          lng: r.lng,
+                        };
+                      }
+                      return next;
+                    });
+                  }}
+                >
+                  {(dbDirectory?.results ?? []).length > 0 && (dbDirectory?.results ?? []).every((r) => Boolean(selectedMap[`db:${r.id}`]))
+                    ? "Deselect Page"
+                    : `Select Page (${dbDirectory?.results.length ?? 0})`}
+                </Button>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs"
+                  disabled={dbPage === 0}
+                  onClick={() => setDbPage((p) => Math.max(0, p - 1))}
+                >
+                  Previous
+                </Button>
+                <span className="font-mono">
+                  Page {dbPage + 1} / {Math.max(1, Math.ceil((dbDirectory?.totalCount ?? 0) / DB_PAGE_SIZE))}
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs"
+                  disabled={(dbPage + 1) * DB_PAGE_SIZE >= (dbDirectory?.totalCount ?? 0)}
+                  onClick={() => setDbPage((p) => p + 1)}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+
+            {selectedTargets.length > 0 && (
+              <div className="sticky top-2 z-20 flex items-center justify-between flex-wrap gap-2 rounded-xl border-2 border-yellow-400 bg-yellow-50 px-4 py-2.5 shadow-sm">
+                <div className="flex items-center gap-2 text-xs font-semibold text-yellow-950">
+                  <Badge className="bg-yellow-500 text-yellow-950 hover:bg-yellow-500">
+                    {selectedTargets.length} Selected
+                  </Badge>
+                  <span>Ready for bulk outreach</span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMap({})}
+                    className="underline text-muted-foreground hover:text-foreground ml-1"
+                  >
+                    Clear
+                  </button>
+                </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Button
+                    size="sm"
+                    onClick={() => openMultiEmailFor(selectedTargets)}
+                    className="bg-yellow-500 hover:bg-yellow-600 text-yellow-950 h-8 text-xs font-semibold"
+                  >
+                    <Mail className="w-3.5 h-3.5 mr-1.5" />
+                    Send Marketing Email ({selectedTargets.length})
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => openWhatsAppFor(selectedTargets)}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white h-8 text-xs font-semibold"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5 mr-1.5" />
+                    Send WhatsApp ({selectedTargets.length})
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              {dbDirectory!.results.map((item) => {
+                const relStatus = item.relationshipStatus
+                  ?? (leads.some((l) => l.name.toLowerCase() === item.name.toLowerCase() && l.city.toLowerCase() === item.city.toLowerCase())
+                    ? "LEAD"
+                    : "NEW_PROSPECT");
+                const isPartner = relStatus === "ONBOARDED_PARTNER";
+                const isLead    = relStatus === "LEAD";
+                const leadStageCfg = item.leadStatus ? LEAD_STATUS_CONFIG[item.leadStatus] : null;
+                const rowTarget: OutreachTarget = {
+                  key: `db:${item.id}`,
+                  osmId: Number(item.id),
+                  leadId: item.leadId || null,
+                  name: item.name,
+                  type: item.type,
+                  address: item.address || item.city,
+                  city: item.city,
+                  pincode: item.pincode || "",
+                  phone: item.phone || "",
+                  email: item.email || item.leadEmail || "",
+                  website: item.website || "",
+                  ownerName: item.ownerName || "",
+                  lat: item.lat,
+                  lng: item.lng,
+                };
+                const isSelected = Boolean(selectedMap[rowTarget.key]);
+                return (
+                  <Card
+                    key={item.id}
+                    className={`border transition-colors ${
+                      isSelected
+                        ? "border-yellow-500 bg-yellow-50/40"
+                        : isPartner
+                          ? "border-emerald-300 bg-emerald-50/30 hover:border-emerald-400"
+                          : isLead
+                            ? "border-blue-300 bg-blue-50/20 hover:border-blue-400"
+                            : "border-yellow-200 hover:border-yellow-400"
+                    }`}
+                  >
+                    <CardContent className="py-3 px-4">
+                      <div className="flex items-center gap-3 flex-wrap">
+                        <Checkbox
+                          checked={isSelected}
+                          onCheckedChange={() => toggleSelectTarget(rowTarget)}
+                          aria-label={`Select ${item.name}`}
+                        />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-semibold text-sm truncate">{item.name}</span>
+                            <span className="text-xs px-1.5 py-0.5 rounded bg-yellow-100 text-yellow-800 font-medium">
+                              {FACILITY_TYPE_LABELS[item.type] ?? item.type}
+                            </span>
+                            {isPartner ? (
+                              <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 font-semibold">
+                                <CheckCircle2 className="w-3 h-3" /> Onboarded Partner
+                              </span>
+                            ) : isLead ? (
+                              <span className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border font-semibold ${leadStageCfg?.cls ?? "bg-blue-100 text-blue-800"} border-blue-300`}>
+                                <Tag className="w-3 h-3" /> Lead{leadStageCfg ? ` · ${leadStageCfg.label}` : ""}
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-medium">
+                                <Sparkles className="w-3 h-3" /> New Partner Prospect
+                              </span>
+                            )}
+                            {item.source && (
+                              <span className="text-xs px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">
+                                {item.source}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1 mt-0.5 text-xs text-muted-foreground">
+                            <MapPin className="w-3 h-3 shrink-0" />
+                            <span className="truncate">{item.address || item.city}, {item.city}</span>
+                            {item.pincode && <span className="shrink-0 font-mono">· {item.pincode}</span>}
+                          </div>
+                          {(item.phone || item.ownerName || item.email || item.leadEmail || item.website) && (
+                            <div className="flex items-center gap-3 mt-0.5 text-xs text-muted-foreground flex-wrap">
+                              {item.ownerName && <span>Contact: {item.ownerName}</span>}
+                              {item.phone && (
+                                <span className="flex items-center gap-1">
+                                  <Phone className="w-3 h-3" /> {item.phone}
+                                </span>
+                              )}
+                              {(item.email || item.leadEmail) && (
+                                <span className="flex items-center gap-1 text-emerald-700 font-medium">
+                                  <Mail className="w-3 h-3" /> {item.email || item.leadEmail}
+                                </span>
+                              )}
+                              {item.website && (
+                                <a href={/^https?:\/\//i.test(item.website) ? item.website : `https://${item.website}`} target="_blank" rel="noreferrer" className="flex items-center gap-1 underline hover:text-foreground">
+                                  <Globe className="w-3 h-3" /> Website
+                                </a>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => openMultiEmailFor([rowTarget])}
+                            className="border-yellow-300 text-yellow-900 hover:bg-yellow-50 h-8 text-xs px-2.5"
+                          >
+                            <Mail className="w-3.5 h-3.5 mr-1" /> Email
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => openWhatsAppFor([rowTarget])}
+                            className="border-emerald-300 text-emerald-800 hover:bg-emerald-50 h-8 text-xs px-2.5"
+                          >
+                            <MessageSquare className="w-3.5 h-3.5 mr-1" /> WhatsApp
+                          </Button>
+                          {isPartner ? (
+                            item.onboardedFacilityId ? (
+                              <a
+                                href={`/facility/${item.onboardedFacilityId}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 rounded-md border border-emerald-400 bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-semibold h-8 px-2.5 text-xs transition-colors"
+                              >
+                                <UserCheck className="w-3.5 h-3.5" /> Active Partner
+                              </a>
+                            ) : (
+                              <Badge variant="outline" className="text-xs border-emerald-400 text-emerald-800 bg-emerald-100 h-8 px-2.5">
+                                <UserCheck className="w-3 h-3 mr-1" /> Active Partner
+                              </Badge>
+                            )
+                          ) : isLead ? (
+                            <Badge variant="outline" className="text-xs border-blue-300 text-blue-800 bg-blue-50 h-8 px-2.5">
+                              <Check className="w-3 h-3 mr-1" /> In Leads ({item.leadStatus ?? "Tracked"})
+                            </Badge>
+                          ) : (
+                            <Button
+                              size="sm"
+                              onClick={() =>
+                                handleDiscoverAdd({
+                                  name: item.name,
+                                  type: (item.type === "YOGA" || item.type === "CLUB" ? item.type : "GYM") as "GYM" | "YOGA" | "CLUB",
+                                  address: item.address || item.city,
+                                  city: item.city,
+                                  pincode: item.pincode || "",
+                                  contactPhone: item.phone || "",
+                                })
+                              }
+                              className="bg-yellow-500 hover:bg-yellow-600 text-yellow-950 h-8 text-xs px-2.5"
+                            >
+                              <UserPlus className="w-3.5 h-3.5 mr-1" /> Add Lead
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          </div>
+        )
+      ) : listMode === "ONBOARDED_PARTNERS" ? (
+        partnersLoading ? (
+          <div className="flex items-center justify-center py-12 text-muted-foreground">
+            <Loader2 className="w-6 h-6 animate-spin mr-2" />
+            Loading onboarded partners…
+          </div>
+        ) : (partnersDirectory?.results?.length ?? 0) === 0 ? (
+          <Card className="border border-dashed border-emerald-300 bg-emerald-50/40">
+            <CardContent className="py-12 text-center text-muted-foreground">
+              <UserCheck className="w-10 h-10 mx-auto mb-3 text-emerald-500" />
+              <p className="font-medium">No onboarded partners match your search</p>
+              <p className="text-sm mt-1">Clear your search filter or register a partner facility.</p>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between flex-wrap gap-2 text-xs text-muted-foreground">
+              <span>
+                Showing <strong>{partnersDirectory!.results.length}</strong> live onboarded FitNex partner facilities
+              </span>
+            </div>
+
+            {selectedTargets.length > 0 && (
+              <div className="sticky top-2 z-20 flex items-center justify-between flex-wrap gap-2 rounded-xl border-2 border-yellow-400 bg-yellow-50 px-4 py-2.5 shadow-sm">
+                <div className="flex items-center gap-2 text-xs font-semibold text-yellow-950">
+                  <Badge className="bg-yellow-500 text-yellow-950 hover:bg-yellow-500">
+                    {selectedTargets.length} Selected
+                  </Badge>
+                  <span>Ready for outreach / partner communication</span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMap({})}
+                    className="underline text-muted-foreground hover:text-foreground ml-1"
+                  >
+                    Clear
+                  </button>
+                </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Button
+                    size="sm"
+                    onClick={() => openMultiEmailFor(selectedTargets)}
+                    className="bg-yellow-500 hover:bg-yellow-600 text-yellow-950 h-8 text-xs font-semibold"
+                  >
+                    <Mail className="w-3.5 h-3.5 mr-1.5" />
+                    Send Email ({selectedTargets.length})
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => openWhatsAppFor(selectedTargets)}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white h-8 text-xs font-semibold"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5 mr-1.5" />
+                    Send WhatsApp ({selectedTargets.length})
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              {partnersDirectory!.results.map((partner) => {
+                const partnerTarget: OutreachTarget = {
+                  key: `partner:${partner.id}`,
+                  name: partner.name,
+                  type: partner.type,
+                  address: partner.address,
+                  city: partner.city,
+                  pincode: "",
+                  phone: partner.ownerPhone || "",
+                  email: partner.ownerEmail || "",
+                  ownerName: partner.ownerName || "",
+                };
+                const isSelected = Boolean(selectedMap[partnerTarget.key]);
+                return (
+                  <Card
+                    key={partner.id}
+                    className={`border transition-colors ${isSelected ? "border-emerald-600 bg-emerald-50/50" : "border-emerald-300 bg-emerald-50/20 hover:border-emerald-400"}`}
+                  >
+                    <CardContent className="py-3 px-4">
+                      <div className="flex items-center gap-3 flex-wrap">
+                        <Checkbox
+                          checked={isSelected}
+                          onCheckedChange={() => toggleSelectTarget(partnerTarget)}
+                          aria-label={`Select ${partner.name}`}
+                        />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-semibold text-sm truncate">{partner.name}</span>
+                            <span className="text-xs px-1.5 py-0.5 rounded bg-yellow-100 text-yellow-800 font-medium">
+                              {FACILITY_TYPE_LABELS[partner.type] ?? partner.type}
+                            </span>
+                            <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 font-semibold">
+                              <CheckCircle2 className="w-3 h-3" /> Active Onboarded Partner
+                            </span>
+                            <span className="text-xs px-2 py-0.5 rounded bg-white border border-emerald-200 text-emerald-900 font-medium">
+                              {partner.baseCreditCost} Cr/hr · ★ {partner.rating.toFixed(1)}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1 mt-0.5 text-xs text-muted-foreground">
+                            <MapPin className="w-3 h-3 shrink-0" />
+                            <span className="truncate">{partner.address}, {partner.city}</span>
+                          </div>
+                          {(partner.ownerName || partner.ownerPhone || partner.ownerEmail) && (
+                            <div className="flex items-center gap-3 mt-0.5 text-xs text-muted-foreground flex-wrap">
+                              {partner.ownerName && <span>Owner: {partner.ownerName}</span>}
+                              {partner.ownerPhone && (
+                                <span className="flex items-center gap-1">
+                                  <Phone className="w-3 h-3" /> {partner.ownerPhone}
+                                </span>
+                              )}
+                              {partner.ownerEmail && (
+                                <span className="flex items-center gap-1">
+                                  <Mail className="w-3 h-3" /> {partner.ownerEmail}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => openMultiEmailFor([partnerTarget])}
+                            className="border-yellow-300 text-yellow-900 hover:bg-yellow-50 h-8 text-xs px-2.5"
+                          >
+                            <Mail className="w-3.5 h-3.5 mr-1" /> Email
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => openWhatsAppFor([partnerTarget])}
+                            className="border-emerald-300 text-emerald-800 hover:bg-emerald-50 h-8 text-xs px-2.5"
+                          >
+                            <MessageSquare className="w-3.5 h-3.5 mr-1" /> WhatsApp
+                          </Button>
+                          <a
+                            href={`/facility/${partner.id}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 rounded-md border border-emerald-400 bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-semibold h-8 px-2.5 text-xs transition-colors"
+                          >
+                            <Building2 className="w-3.5 h-3.5" /> View Live
+                          </a>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          </div>
+        )
+      ) : isLoading ? (
         <div className="flex items-center justify-center py-12 text-muted-foreground">
           <Loader2 className="w-6 h-6 animate-spin mr-2" />
           Loading leads…
@@ -1258,15 +2294,74 @@ function LeadDiscovery() {
           </CardContent>
         </Card>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-3">
+          {selectedTargets.length > 0 && (
+            <div className="sticky top-2 z-20 flex items-center justify-between flex-wrap gap-2 rounded-xl border-2 border-yellow-400 bg-yellow-50 px-4 py-2.5 shadow-sm">
+              <div className="flex items-center gap-2 text-xs font-semibold text-yellow-950">
+                <Badge className="bg-yellow-500 text-yellow-950 hover:bg-yellow-500">
+                  {selectedTargets.length} Selected
+                </Badge>
+                <span>Ready for outreach</span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedMap({})}
+                  className="underline text-muted-foreground hover:text-foreground ml-1"
+                >
+                  Clear
+                </button>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <Button
+                  size="sm"
+                  onClick={() => openMultiEmailFor(selectedTargets)}
+                  className="bg-yellow-500 hover:bg-yellow-600 text-yellow-950 h-8 text-xs font-semibold"
+                >
+                  <Mail className="w-3.5 h-3.5 mr-1.5" />
+                  Send Marketing Email ({selectedTargets.length})
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => openWhatsAppFor(selectedTargets)}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white h-8 text-xs font-semibold"
+                >
+                  <MessageSquare className="w-3.5 h-3.5 mr-1.5" />
+                  Send WhatsApp ({selectedTargets.length})
+                </Button>
+              </div>
+            </div>
+          )}
+
+          <div className="space-y-2">
           {leads.map((lead) => {
             const cfg = LEAD_STATUS_CONFIG[lead.status];
             const StatusIcon = cfg.icon;
             const alreadyInvited = invitedIds.has(lead.id) || lead.status === "INVITED" || lead.status === "REGISTERED";
+            const matchedPartner = (partnersDirectory?.results ?? []).find(
+              (p) => p.name.trim().toLowerCase() === lead.name.trim().toLowerCase() &&
+                p.city.trim().toLowerCase() === lead.city.trim().toLowerCase(),
+            );
+            const leadTarget: OutreachTarget = {
+              key: `lead:${lead.id}`,
+              leadId: lead.id,
+              name: lead.name,
+              type: lead.type,
+              address: lead.address,
+              city: lead.city,
+              pincode: lead.pincode,
+              phone: lead.contactPhone || "",
+              email: lead.contactEmail || "",
+              ownerName: lead.contactName || "",
+            };
+            const isSelected = Boolean(selectedMap[leadTarget.key]);
             return (
-              <Card key={lead.id} className="border border-yellow-200 hover:border-yellow-400 transition-colors">
+              <Card key={lead.id} className={`border transition-colors ${isSelected ? "border-yellow-500 bg-yellow-50/40" : "border-yellow-200 hover:border-yellow-400"}`}>
                 <CardContent className="py-3 px-4">
                   <div className="flex items-center gap-3 flex-wrap">
+                    <Checkbox
+                      checked={isSelected}
+                      onCheckedChange={() => toggleSelectTarget(leadTarget)}
+                      aria-label={`Select ${lead.name}`}
+                    />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-semibold text-sm truncate">{lead.name}</span>
@@ -1277,6 +2372,11 @@ function LeadDiscovery() {
                           <StatusIcon className="w-3 h-3" />
                           {cfg.label}
                         </span>
+                        {(matchedPartner || lead.status === "REGISTERED") && (
+                          <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 font-semibold">
+                            <CheckCircle2 className="w-3 h-3" /> Active Partner
+                          </span>
+                        )}
                       </div>
                       <div className="flex items-center gap-1 mt-0.5 text-xs text-muted-foreground">
                         <MapPin className="w-3 h-3 shrink-0" />
@@ -1291,34 +2391,333 @@ function LeadDiscovery() {
                       )}
                     </div>
 
-                    {lead.status === "REGISTERED" ? (
-                      <Badge className="bg-green-100 text-green-800 border-green-300 shrink-0" variant="outline">
-                        <CheckCircle2 className="w-3 h-3 mr-1" /> Registered
-                      </Badge>
-                    ) : (
+                    <div className="flex items-center gap-1.5 flex-wrap shrink-0">
                       <Button
                         size="sm"
-                        variant={alreadyInvited ? "outline" : "default"}
-                        disabled={alreadyInvited || invitingId === lead.id || !lead.contactEmail}
-                        onClick={() => handleInvite(lead.id)}
-                        className={alreadyInvited ? "text-muted-foreground" : "bg-yellow-500 hover:bg-yellow-600 text-yellow-950"}
-                        title={!lead.contactEmail ? "Add contact email to send invite" : ""}
+                        variant="outline"
+                        onClick={() => openWhatsAppFor([leadTarget])}
+                        className="border-emerald-300 text-emerald-800 hover:bg-emerald-50 h-8 text-xs px-2.5"
                       >
-                        {invitingId === lead.id
-                          ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          : alreadyInvited
-                            ? <><Check className="w-3.5 h-3.5 mr-1" />Invited</>
-                            : <><Mail className="w-3.5 h-3.5 mr-1" />Send Invite</>
-                        }
+                        <MessageSquare className="w-3.5 h-3.5 mr-1" /> WhatsApp
                       </Button>
-                    )}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => openMultiEmailFor([leadTarget])}
+                        className="border-yellow-300 text-yellow-900 hover:bg-yellow-50 h-8 text-xs px-2.5"
+                      >
+                        <Mail className="w-3.5 h-3.5 mr-1" /> Promo Email
+                      </Button>
+                      {lead.status === "REGISTERED" ? (
+                        <Badge className="bg-green-100 text-green-800 border-green-300 shrink-0 h-8 px-2.5" variant="outline">
+                          <CheckCircle2 className="w-3 h-3 mr-1" /> Registered
+                        </Badge>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant={alreadyInvited ? "outline" : "default"}
+                          disabled={alreadyInvited || invitingId === lead.id || !lead.contactEmail}
+                          onClick={() => handleInvite(lead.id)}
+                          className={alreadyInvited ? "text-muted-foreground h-8 text-xs" : "bg-yellow-500 hover:bg-yellow-600 text-yellow-950 h-8 text-xs"}
+                          title={!lead.contactEmail ? "Add contact email to send invite" : ""}
+                        >
+                          {invitingId === lead.id
+                            ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            : alreadyInvited
+                              ? <><Check className="w-3.5 h-3.5 mr-1" />Invited</>
+                              : <><Mail className="w-3.5 h-3.5 mr-1" />Send Invite</>
+                          }
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </CardContent>
               </Card>
             );
           })}
+          </div>
         </div>
       )}
+
+      {/* Multi-Select Marketing Email Dialog */}
+      <Dialog open={multiEmailOpen} onOpenChange={setMultiEmailOpen}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Mail className="w-5 h-5 text-yellow-600" />
+              Send Marketing Email ({selectedTargets.length} Selected)
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="flex items-center gap-2 flex-wrap">
+              <Label className="text-xs">Language Preset:</Label>
+              {(["en", "hinglish", "hi"] as const).map((lang) => (
+                <Button
+                  key={lang}
+                  type="button"
+                  size="sm"
+                  variant={multiEmailLang === lang ? "default" : "outline"}
+                  className="h-7 text-xs"
+                  onClick={() => {
+                    setMultiEmailLang(lang);
+                    setMultiSubject(DEFAULT_EMAIL_TEMPLATES[lang].subject);
+                    setMultiBody(DEFAULT_EMAIL_TEMPLATES[lang].body);
+                  }}
+                >
+                  {lang === "en" ? "English" : lang === "hinglish" ? "Hinglish" : "Hindi"}
+                </Button>
+              ))}
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Email Subject</Label>
+              <Input value={multiSubject} onChange={(e) => setMultiSubject(e.target.value)} />
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs">Your Company Email ({"{companyEmail}"})</Label>
+                <Input value={companyEmail} onChange={(e) => setCompanyEmail(e.target.value)} placeholder="sales@fitnex.co.in" className="h-8 text-xs" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Your Phone / WhatsApp ({"{contactNumber}"})</Label>
+                <Input value={contactNumber} onChange={(e) => setContactNumber(e.target.value)} placeholder="+91 98XXXXXXXX" className="h-8 text-xs" />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Message Body (supports {"{ownerName}"}, {"{facilityName}"}, {"{city}"}, {"{companyEmail}"}, {"{contactNumber}"})</Label>
+              <Textarea rows={10} value={multiBody} onChange={(e) => setMultiBody(e.target.value)} className="text-xs" />
+            </div>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <Label className="text-xs">Selected Recipients (Find from OSM/Website/Google &amp; save permanently)</Label>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={enrichingKeys.size > 0 || selectedTargets.length === 0}
+                    onClick={() => handleEnrichContacts(selectedTargets.filter((t) => !(multiEmails[t.key] ?? "").trim()))}
+                    className="h-7 text-xs border-indigo-300 text-indigo-800 hover:bg-indigo-50"
+                  >
+                    {enrichingKeys.size > 0
+                      ? <Loader2 className="w-3 h-3 animate-spin mr-1" />
+                      : <Globe className="w-3 h-3 mr-1" />}
+                    Auto-Find Public Contacts
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={savingContacts || selectedTargets.length === 0}
+                    onClick={() => handleSaveContactsToDb(false)}
+                    className="h-7 text-xs border-emerald-300 text-emerald-800 hover:bg-emerald-50"
+                  >
+                    {savingContacts ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Check className="w-3 h-3 mr-1" />}
+                    Save Emails to DB
+                  </Button>
+                </div>
+              </div>
+              {enrichNote && (
+                <div className="rounded-lg border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-[11px] text-indigo-950">
+                  {enrichNote}
+                </div>
+              )}
+              <div className="max-h-64 overflow-y-auto space-y-2 pr-1">
+                {selectedTargets.map((t) => {
+                  const isRowEnriching = enrichingKeys.has(t.key);
+                  const gSearchUrl = `https://www.google.com/search?q=${encodeURIComponent(`"${t.name}" ${t.city} email contact`.trim())}`;
+                  const gMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${t.name} ${t.city} ${t.pincode}`.trim())}`;
+                  const curEmail = (multiEmails[t.key] ?? "").trim();
+                  const mailtoHref = curEmail
+                    ? `mailto:${encodeURIComponent(curEmail)}?subject=${encodeURIComponent(multiSubject.trim() || DEFAULT_EMAIL_SUBJECT)}&body=${encodeURIComponent(
+                        multiBody
+                          .replace(/\{ownerName\}/g, (multiOwners[t.key] ?? t.ownerName ?? "").trim() || "Gym Partner")
+                          .replace(/\{facilityName\}/g, t.name)
+                          .replace(/\{city\}/g, t.city)
+                          .replace(/\{companyEmail\}/g, companyEmail.trim() || "sales@rksglobal.co.in")
+                          .replace(/\{contactNumber\}/g, contactNumber.trim() || "Reply via email"),
+                      )}`
+                    : null;
+                  return (
+                    <div key={t.key} className="space-y-2 border rounded-lg p-2.5 bg-muted/20 text-xs">
+                      <div className="flex items-center justify-between flex-wrap gap-2">
+                        <div className="min-w-0">
+                          <div className="font-semibold truncate">{t.name}</div>
+                          <div className="text-[11px] text-muted-foreground truncate">{t.city} {t.pincode ? `· ${t.pincode}` : ""}</div>
+                        </div>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <a
+                            href={gSearchUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 rounded border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-800 px-2 py-1 text-[11px] font-medium"
+                          >
+                            <Search className="w-3 h-3" /> Find on Google
+                          </a>
+                          <a
+                            href={gMapsUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 px-2 py-1 text-[11px] font-medium"
+                          >
+                            <MapPin className="w-3 h-3" /> Google Maps
+                          </a>
+                          {mailtoHref && (
+                            <a
+                              href={mailtoHref}
+                              className="inline-flex items-center gap-1 rounded border border-yellow-300 bg-yellow-50 hover:bg-yellow-100 text-yellow-900 px-2 py-1 text-[11px] font-medium"
+                              title="Open in your Gmail / Mail app"
+                            >
+                              <Mail className="w-3 h-3" /> Mail App
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
+                        <Input
+                          className="md:col-span-3 h-8 text-xs"
+                          placeholder="Owner name"
+                          value={multiOwners[t.key] ?? ""}
+                          onChange={(e) => setMultiOwners((p) => ({ ...p, [t.key]: e.target.value }))}
+                        />
+                        <Input
+                          className="md:col-span-4 h-8 text-xs"
+                          type="email"
+                          placeholder="partner@gym.com"
+                          value={multiEmails[t.key] ?? ""}
+                          onChange={(e) => setMultiEmails((p) => ({ ...p, [t.key]: e.target.value }))}
+                        />
+                        <div className="md:col-span-5 flex items-center gap-1">
+                          <Input
+                            className="h-8 text-xs"
+                            placeholder="Website URL (optional, to scan email)"
+                            value={multiWebsites[t.key] ?? ""}
+                            onChange={(e) => setMultiWebsites((p) => ({ ...p, [t.key]: e.target.value }))}
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={isRowEnriching}
+                            onClick={() => handleEnrichContacts([t])}
+                            className="h-8 px-2 text-[11px] shrink-0"
+                            title="Scan OpenStreetMap / Website for public email"
+                          >
+                            {isRowEnriching ? <Loader2 className="w-3 h-3 animate-spin" /> : <Globe className="w-3 h-3" />}
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            {multiEmailStatus && (
+              <div className={`rounded-lg border p-3 text-xs ${multiEmailStatus.error ? "border-red-300 bg-red-50 text-red-700" : multiEmailStatus.smtpConfigured === false ? "border-amber-300 bg-amber-50 text-amber-950" : "border-green-300 bg-green-50 text-green-800"}`}>
+                {multiEmailStatus.error
+                  ? multiEmailStatus.error
+                  : multiEmailStatus.smtpConfigured === false
+                    ? `Emails saved to database (${multiEmailStatus.sent} queued), but server SMTP (SMTP_HOST/SMTP_USER/SMTP_PASS) is not configured in .env yet — click "Mail App" beside any recipient above to send immediately via Gmail/Outlook, or configure SMTP to send bulk emails directly.`
+                    : `Marketing emails sent: ${multiEmailStatus.sent} delivered, ${multiEmailStatus.failed} failed.`}
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setMultiEmailOpen(false)}>Close</Button>
+            <Button
+              onClick={handleSendMultiEmail}
+              disabled={multiSending}
+              className="bg-yellow-500 hover:bg-yellow-600 text-yellow-950"
+            >
+              {multiSending ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : <Send className="w-4 h-4 mr-1.5" />}
+              Send Marketing Emails
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Multi-Select WhatsApp Marketing Dialog */}
+      <Dialog open={waOpen} onOpenChange={setWaOpen}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <MessageSquare className="w-5 h-5 text-emerald-600" />
+              WhatsApp Marketing Outreach ({selectedTargets.length} Selected)
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+              <strong>Integration Status:</strong> Automated WhatsApp Business API bulk send requires `WHATSAPP_API_TOKEN` + `WHATSAPP_PHONE_ID`. Until configured, launch personalized 1-on-1 messages directly via <strong>WhatsApp Web / App (`wa.me`)</strong> or copy below.
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <Label className="text-xs">Language Preset:</Label>
+              {(["en", "hinglish", "hi"] as const).map((lang) => (
+                <Button
+                  key={lang}
+                  type="button"
+                  size="sm"
+                  variant={waLang === lang ? "default" : "outline"}
+                  className="h-7 text-xs"
+                  onClick={() => { setWaLang(lang); setWaMessage(DEFAULT_WA_TEMPLATES[lang]); }}
+                >
+                  {lang === "en" ? "English" : lang === "hinglish" ? "Hinglish" : "Hindi"}
+                </Button>
+              ))}
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">WhatsApp Message Template ({"{ownerName}"}, {"{facilityName}"}, {"{city}"})</Label>
+              <Textarea rows={10} value={waMessage} onChange={(e) => setWaMessage(e.target.value)} className="text-xs" />
+            </div>
+            <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+              {selectedTargets.map((t) => {
+                const rawPhone = waPhones[t.key] ?? t.phone ?? "";
+                const waDigits = normalizeWaPhone(rawPhone);
+                const personalized = waMessage
+                  .replace(/\{ownerName\}/g, t.ownerName || t.name)
+                  .replace(/\{facilityName\}/g, t.name)
+                  .replace(/\{city\}/g, t.city || "your city");
+                const waHref = waDigits
+                  ? `https://wa.me/${waDigits}?text=${encodeURIComponent(personalized)}`
+                  : null;
+                const launched = waLaunchedKeys.has(t.key);
+                return (
+                  <div key={t.key} className="flex items-center justify-between gap-2 flex-wrap border rounded-lg p-2.5 bg-muted/20 text-xs">
+                    <div className="min-w-0 flex-1">
+                      <div className="font-semibold truncate">{t.name}</div>
+                      <div className="text-[11px] text-muted-foreground">{t.city}</div>
+                    </div>
+                    <Input
+                      className="w-36 h-8 text-xs font-mono"
+                      placeholder="10-digit mobile"
+                      value={rawPhone}
+                      onChange={(e) => setWaPhones((p) => ({ ...p, [t.key]: e.target.value }))}
+                    />
+                    <CopyButton text={personalized} />
+                    {waHref ? (
+                      <a
+                        href={waHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => setWaLaunchedKeys((s) => new Set([...s, t.key]))}
+                        className={`inline-flex items-center gap-1 rounded-md px-3 h-8 font-semibold transition-colors ${launched ? "bg-emerald-100 text-emerald-800 border border-emerald-300" : "bg-emerald-600 text-white hover:bg-emerald-700"}`}
+                      >
+                        <MessageSquare className="w-3.5 h-3.5" />
+                        {launched ? "Opened" : "Send WhatsApp"}
+                      </a>
+                    ) : (
+                      <Badge variant="outline" className="text-[11px] h-8 px-2.5 text-muted-foreground">
+                        Add phone
+                      </Badge>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setWaOpen(false)}>Done</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
