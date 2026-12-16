@@ -9,12 +9,14 @@
     "sync:osm": "tsx ./src/syncOsmData.ts",
     "enrich:pincodes": "tsx ./src/enrichPincodes.ts",
     "import:csv": "tsx ./src/importCsvFacilities.ts",
+    "import:xlsx": "tsx ./src/importXlsxFacilities.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@workspace/db": "workspace:*",
     "csv-parse": "^6.2.1",
-    "drizzle-orm": "catalog:"
+    "drizzle-orm": "catalog:",
+    "read-excel-file": "^9.3.28"
   },
   "devDependencies": {
     "@types/node": "catalog:",

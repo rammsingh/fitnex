@@ -1,9 +1,10 @@
+import "@workspace/db";
 import app from "./app";
 import { logger } from "./lib/logger";
 import { startDataSyncCron } from "./services/dataSyncCron";
 import { startBookingReminderCron } from "./services/bookingReminderCron";
 
-const rawPort = process.env["PORT"];
+const rawPort = process.env["PORT"] ?? "8080";
 
 if (!rawPort) {
   throw new Error(

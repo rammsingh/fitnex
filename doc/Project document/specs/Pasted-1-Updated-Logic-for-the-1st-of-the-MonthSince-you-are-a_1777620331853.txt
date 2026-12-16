@@ -1,0 +1,37 @@
+1. Updated Logic for the 1st of the MonthSince you are a Senior Data Architect, you can set up a Replit Scheduled Deployment or a simple Python script to run this query for your target regions (Delhi NCR, Mumbai NCR, and Bengaluru).The "Prompt" (Automation Logic):Target Cities: Define bounding boxes (South, West, North, East coordinates) for the three NCR regions.Query: Use the leisure=fitness_centre and leisure=yoga_studio tags to filter results.Data Handling: Extract the id (as a unique key), lat, lon, and tags (for name and address).Storage: Perform an Upsert in your application database to keep the "near me" feature accurate without duplicating records.2. The Python Script for ReplitYou can use this script directly in your Replit environment to fetch and update your data.Pythonimport requests
+import json
+
+def update_rks_gym_data():
+    overpass_url = "http://overpass-api.de/api/interpreter"
+    
+    # Bounding boxes for Delhi NCR, Mumbai, and Bengaluru
+    regions = {
+        "Delhi_NCR": "28.40,76.80,28.88,77.55",
+        "Mumbai_NCR": "18.89,72.75,19.30,73.15",
+        "Bengaluru_NCR": "12.83,77.40,13.15,77.85"
+    }
+    
+    for city, bounds in regions.items():
+        query = f"""
+        [out:json][timeout:30];
+        (
+          node["leisure"~"fitness_centre|yoga_studio"]({bounds});
+          way["leisure"~"fitness_centre|yoga_studio"]({bounds});
+        );
+        out center;
+        """
+        response = requests.get(overpass_url, params={'data': query})
+        data = response.json()
+        
+        # Process and save to your DB
+        for element in data.get('elements', []):
+            place_id = element['id']
+            lat = element.get('lat') or element.get('center', {}).get('lat')
+            lon = element.get('lon') or element.get('center', {}).get('lon')
+            name = element.get('tags', {}).get('name', 'Unnamed Facility')
+            
+            # Logic to save to RKS Gym Application
+            # save_to_db(place_id, name, lat, lon, city)
+
+update_rks_gym_data()
+3. Showing "Near Me" from Your DataOnce the data is saved in your system, you can show locations "near me" using the Haversine Formula in your backend. This avoids constant API calls and keeps your application fast.SQL-style Logic for your Application:Capture User's Latitude and Longitude.Query your local table RKS_Gym_Locations.Calculate distance using:$$d = 2r \arcsin\left(\sqrt{\sin^2\left(\frac{\phi_2 - \phi_1}{2}\right) + \cos(\phi_1) \cos(\phi_2) \sin^2\left(\frac{\lambda_2 - \lambda_1}{2}\right)}\right)$$Filter for results where $d < 5$ km.

@@ -4,10 +4,15 @@ import { requireAuth } from "../middlewares/session";
 
 const router: IRouter = Router();
 
-const openai = new OpenAI({
-  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
-  apiKey:  process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
-});
+function getOpenAIClient(): OpenAI | null {
+  const apiKey =
+    process.env.AI_INTEGRATIONS_OPENAI_API_KEY || process.env.OPENAI_API_KEY;
+  if (!apiKey) return null;
+  return new OpenAI({
+    baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+    apiKey,
+  });
+}
 
 const CHANNELS: Record<string, string> = {
   whatsapp: "WhatsApp message (max 250 chars, casual, emoji-friendly)",
@@ -63,6 +68,12 @@ ${offer ? `- Special offer: ${offer}` : ""}
 Generate exactly 3 variations, numbered 1, 2, 3.
 Separate each with a blank line.
 No preamble — start directly with Variation 1.`;
+
+  const openai = getOpenAIClient();
+  if (!openai) {
+    res.status(503).json({ error: "AI content generation is not configured (missing OpenAI API key)" });
+    return;
+  }
 
   try {
     res.setHeader("Content-Type", "text/event-stream");
@@ -122,6 +133,12 @@ router.post("/ai/gym-description", requireAuth, async (req, res): Promise<void> 
 - Key amenities: ${amenityList}
 
 Write it in second person ("You'll find…"). Keep it under 80 words. No bullet points.`;
+
+  const openai = getOpenAIClient();
+  if (!openai) {
+    res.status(503).json({ error: "AI content generation is not configured (missing OpenAI API key)" });
+    return;
+  }
 
   try {
     res.setHeader("Content-Type", "text/event-stream");

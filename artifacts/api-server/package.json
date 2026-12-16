@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "export NODE_ENV=development && pnpm run build && pnpm run start",
+    "dev": "node -e \"const {execSync}=require('child_process');const env={...process.env,NODE_ENV:'development'};execSync('pnpm run build',{stdio:'inherit',env});execSync('pnpm run start',{stdio:'inherit',env});\"",
     "build": "node ./build.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
