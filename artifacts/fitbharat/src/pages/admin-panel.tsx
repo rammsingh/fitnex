@@ -1,5 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { Fragment, useState } from "react";
+import AdminSupportDesk from "@/components/admin-support-desk";
+import AdminPrivacyTab from "@/components/admin-privacy-tab";
 import {
   IndianRupee,
   TrendingUp,
@@ -29,6 +31,8 @@ import {
   Scale,
   ArrowRightLeft,
   Percent,
+  LifeBuoy,
+  Lock,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -464,8 +468,8 @@ function UserRegistryTab({ isSuperAdmin }: { isSuperAdmin: boolean }) {
             {(data ?? []).map((u) => {
               const isBalanceOpen = balanceAction?.userId === u.id;
               return (
-                <>
-                  <tr key={u.id} className="bg-white hover:bg-gray-50">
+                <Fragment key={u.id}>
+                  <tr className="bg-white hover:bg-gray-50">
                     <td className="px-4 py-2.5 font-medium">
                       {u.fullName}
                       {u.isSuperAdmin && (
@@ -663,7 +667,7 @@ function UserRegistryTab({ isSuperAdmin }: { isSuperAdmin: boolean }) {
                       </td>
                     </tr>
                   )}
-                </>
+                </Fragment>
               );
             })}
           </tbody>
@@ -1851,6 +1855,8 @@ const TABS = [
   { id: "analytics",   label: "Partner Analytics",  icon: Calendar    },
   { id: "finance",     label: "Financial Report",   icon: IndianRupee },
   { id: "audit",       label: "Financial Audit",    icon: Receipt     },
+  { id: "support",     label: "Support Desk",       icon: LifeBuoy    },
+  { id: "privacy",     label: "Privacy & Breaches", icon: Lock        },
 ] as const;
 
 type TabId = typeof TABS[number]["id"];
@@ -1909,6 +1915,8 @@ export default function AdminPanelPage() {
         {activeTab === "analytics"  && <BookingAnalyticsTab />}
         {activeTab === "finance"    && <FinancialReportTab onNavigate={setActiveTab} isSuperAdmin={isSuperAdmin} />}
         {activeTab === "audit"      && <FinancialAuditTab />}
+        {activeTab === "support"    && <AdminSupportDesk />}
+        {activeTab === "privacy"    && <AdminPrivacyTab />}
       </div>
     </div>
   );

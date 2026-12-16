@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from "react";
+import { Link } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { MapContainer, TileLayer, Marker, useMapEvents } from "react-leaflet";
 import L from "leaflet";
@@ -595,7 +596,12 @@ export default function AdminPage() {
             Manage your Fitnex-listed facilities, slots, and payouts.
           </p>
         </div>
-        <NewFacilityDialog onCreated={() => facilitiesQuery.refetch()} />
+        <div className="flex items-center gap-2 flex-wrap">
+          <Link href="/support?audience=PARTNER">
+            <Button variant="outline">Support & Disputes</Button>
+          </Link>
+          <NewFacilityDialog onCreated={() => facilitiesQuery.refetch()} />
+        </div>
       </div>
 
       <Tabs defaultValue="facilities">
@@ -687,7 +693,12 @@ function FacilitiesContent({
             <CardDescription className="mt-2 mb-6">
               Register your first gym or yoga studio to start accepting Fitnex bookings.
             </CardDescription>
-            <NewFacilityDialog onCreated={() => facilitiesQuery.refetch()} />
+            <div className="flex items-center gap-2 flex-wrap">
+          <Link href="/support?audience=PARTNER">
+            <Button variant="outline">Support & Disputes</Button>
+          </Link>
+          <NewFacilityDialog onCreated={() => facilitiesQuery.refetch()} />
+        </div>
           </CardContent>
         </Card>
       ) : (

@@ -1,28 +1,16 @@
 import { Router, type IRouter } from "express";
 import { eq, and, inArray, count } from "drizzle-orm";
-import crypto from "crypto";
 import {
   db,
   slotsTable,
   bookingsTable,
   facilitiesTable,
 } from "@workspace/db";
-import { requireAuth } from "../middlewares/session";
+import { requireAuth, requireRole } from "../middlewares/session";
+import { verifyCheckinTotp } from "../lib/checkinTotp";
 
 const router: IRouter = Router();
-
-const TOTP_STEP = 30; // seconds
-const SECRET_KEY = process.env.SESSION_SECRET ?? "fitnex-dev-secret";
-
-function computeCounter(ts: Date = new Date()) {
-  return Math.floor(ts.getTime() / 1000 / TOTP_STEP);
-}
-
-function totp(bookingId: string, counter: number) {
-  // Must match the algorithm in routes/bookings.ts
-  const hmac = crypto.createHmac("sha1", SECRET_KEY).update(`${bookingId}:${counter}`).digest("hex");
-  return (parseInt(hmac.slice(0, 6), 16) % 1_000_000).toString().padStart(6, "0");
-}
+const requirePartner = requireRole(["PARTNER", "ADMIN"]);
 
 // ── Attendance summary for a facility ──────────────────────────────────────
 router.get(
@@ -103,6 +91,7 @@ router.get(
 router.post(
   "/admin/facilities/:id/bulk-slots",
   requireAuth,
+  requirePartner,
   async (req, res): Promise<void> => {
     const facilityId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
     const userId = req.user!.id;
@@ -161,6 +150,7 @@ router.post(
 router.post(
   "/admin/checkin/scan",
   requireAuth,
+  requirePartner,
   async (req, res): Promise<void> => {
     const { bookingId, code } = req.body as { bookingId?: string; code?: string };
 
@@ -207,24 +197,22 @@ router.post(
     }
 
     // Validate TOTP — accept current ±1 window (max 90 s grace)
-    const now = new Date();
-    const counter = computeCounter(now);
-    const validCodes = [
-      totp(bookingId, counter - 1),
-      totp(bookingId, counter),
-      totp(bookingId, counter + 1),
-    ];
-    if (!validCodes.includes(code)) {
+    if (!verifyCheckinTotp(bookingId, code)) {
       res.status(400).json({ valid: false, error: "Invalid or expired check-in code" });
       return;
     }
 
-    // Mark ATTENDED — credits were already deducted at booking time.
-    // Setting status = ATTENDED realizes them in the vendor's earnings dashboard.
-    await db
+    // Mark ATTENDED atomically — prevents concurrent check-in double-counting
+    const [marked] = await db
       .update(bookingsTable)
       .set({ status: "ATTENDED" })
-      .where(eq(bookingsTable.id, bookingId));
+      .where(and(eq(bookingsTable.id, bookingId), eq(bookingsTable.status, "BOOKED")))
+      .returning({ id: bookingsTable.id });
+
+    if (!marked) {
+      res.status(409).json({ valid: false, error: "Member already checked in or booking not active" });
+      return;
+    }
 
     res.json({
       valid: true,

@@ -17,18 +17,9 @@ import {
   WELCOME_BONUS,
   REFERRAL_BONUS,
 } from "../utils/creditEngine";
+import { calcSettlement, calcAvailableForPayout } from "../utils/settlementEngine";
 
 // ── Commission & Settlement ─────────────────────────────────────────────────
-
-const COMMISSION_RATE = 0.25;
-const GST_RATE        = 0.18;
-
-function calcSettlement(grossCredits: number) {
-  const commission = Math.floor(grossCredits * COMMISSION_RATE);
-  const gst        = Math.floor(commission * GST_RATE);
-  const netCredits = grossCredits - commission - gst;
-  return { commission, gst, netCredits };
-}
 
 describe("Settlement — calcSettlement()", () => {
   it("zero gross yields zero commission, gst, net", () => {
@@ -327,5 +318,15 @@ describe("Booking Business Rules", () => {
     const gross = 1000;
     const s = calcSettlement(gross);
     expect(s.netCredits / gross).toBeCloseTo(0.705, 1);
+  });
+
+  it("calcAvailableForPayout deducts commission, GST, paid payouts and pending payouts", () => {
+    // 100 ATTENDED gross -> 25 comm, 4 gst -> 71 net
+    expect(calcAvailableForPayout(100, 0, 0)).toBe(71);
+    expect(calcAvailableForPayout(100, 20, 10)).toBe(41);
+    expect(calcAvailableForPayout(100, 50, 21)).toBe(0);
+    // Clamps to 0 on historical over-payout
+    expect(calcAvailableForPayout(0, 80, 0)).toBe(0);
+    expect(calcAvailableForPayout(100, 80, 0)).toBe(0);
   });
 });

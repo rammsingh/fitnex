@@ -20,7 +20,8 @@ import {
 } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/session";
 import { notifyFacilityOwnerForBooking } from "../lib/notify";
-import crypto from "crypto";
+import { generateCheckinTotp } from "../lib/checkinTotp";
+import { deductWalletBuckets, refundWalletBuckets } from "../utils/creditEngine";
 
 const router: IRouter = Router();
 
@@ -71,23 +72,18 @@ router.post("/bookings/reserve", requireAuth, async (req, res): Promise<void> =>
         );
       if (existing.length > 0) throw new Error("You already booked this slot");
 
-      // Lock + check wallet
+      // Lock + check wallet & deduct (bonus first, then paid balance)
       const [wallet] = await tx
         .select()
         .from(walletsTable)
         .where(eq(walletsTable.userId, userId))
         .for("update");
-      const totalAvailable = (wallet?.balance ?? 0) + (wallet?.bonusBalance ?? 0);
-      if (totalAvailable < slot.creditCost) throw new Error("Insufficient Bharat Credits");
-
-      // Deduct: from bonus first, then balance
-      let cost = slot.creditCost;
-      let newBonus = wallet?.bonusBalance ?? 0;
-      let newBalance = wallet?.balance ?? 0;
-      const fromBonus = Math.min(newBonus, cost);
-      newBonus -= fromBonus;
-      cost -= fromBonus;
-      newBalance -= cost;
+      const {
+        newBalance,
+        newBonusBalance: newBonus,
+        paidCreditsUsed,
+        bonusCreditsUsed,
+      } = deductWalletBuckets(wallet?.balance ?? 0, wallet?.bonusBalance ?? 0, slot.creditCost);
 
       if (wallet) {
         await tx
@@ -106,10 +102,17 @@ router.post("/bookings/reserve", requireAuth, async (req, res): Promise<void> =>
         .set({ currentOccupancy: slot.currentOccupancy + 1 })
         .where(eq(slotsTable.id, slotId));
 
-      // Create booking
+      // Create booking with original wallet bucket split
       const [booking] = await tx
         .insert(bookingsTable)
-        .values({ userId, slotId, status: "BOOKED", creditsCharged: slot.creditCost })
+        .values({
+          userId,
+          slotId,
+          status: "BOOKED",
+          creditsCharged: slot.creditCost,
+          paidCreditsUsed,
+          bonusCreditsUsed,
+        })
         .returning();
 
       // Ledger
@@ -293,22 +296,28 @@ router.post("/bookings/:id/cancel", requireAuth, async (req, res): Promise<void>
       const [slot] = await tx.select().from(slotsTable).where(eq(slotsTable.id, booking.slotId)).for("update");
       if (!slot) throw new Error("Slot not found");
 
-      // Refund credits to balance
+      // Refund credits back to original paid & bonus buckets
       const [wallet] = await tx
         .select()
         .from(walletsTable)
         .where(eq(walletsTable.userId, userId))
         .for("update");
-      const newBalance = (wallet?.balance ?? 0) + booking.creditsCharged;
+      const { newBalance, newBonusBalance } = refundWalletBuckets(
+        wallet?.balance ?? 0,
+        wallet?.bonusBalance ?? 0,
+        booking.creditsCharged,
+        booking.paidCreditsUsed,
+        booking.bonusCreditsUsed,
+      );
       if (wallet) {
         await tx
           .update(walletsTable)
-          .set({ balance: newBalance })
+          .set({ balance: newBalance, bonusBalance: newBonusBalance })
           .where(eq(walletsTable.userId, userId));
       } else {
         await tx
           .insert(walletsTable)
-          .values({ userId, balance: booking.creditsCharged, bonusBalance: 0 });
+          .values({ userId, balance: newBalance, bonusBalance: newBonusBalance });
       }
 
       // Decrement occupancy (never below 0)
@@ -324,7 +333,7 @@ router.post("/bookings/:id/cancel", requireAuth, async (req, res): Promise<void>
         .set({ status: "CANCELLED" })
         .where(eq(bookingsTable.id, id));
 
-      const totalAfter = newBalance + (wallet?.bonusBalance ?? 0);
+      const totalAfter = newBalance + newBonusBalance;
       await tx.insert(creditLedgerTable).values({
         userId,
         amount: booking.creditsCharged,
@@ -375,23 +384,16 @@ router.get("/bookings/:id/checkin", requireAuth, async (req, res): Promise<void>
     }
 
     // TOTP-style 30s rotating code derived from SESSION_SECRET
-    const period = 30;
-    const now = Math.floor(Date.now() / 1000);
-    const counter = Math.floor(now / period);
-    const secret = process.env.SESSION_SECRET;
-    if (!secret) {
+    const { code, expiresAt, rotatesInSeconds, usingFallbackSecret } = generateCheckinTotp(id);
+    if (usingFallbackSecret) {
       req.log.error("SESSION_SECRET env var is not set — checkin codes are insecure");
     }
-    const hmac = crypto.createHmac("sha1", secret ?? "fitnex-dev-secret-DO-NOT-USE-IN-PROD").update(`${id}:${counter}`).digest("hex");
-    const code = (parseInt(hmac.slice(0, 6), 16) % 1000000).toString().padStart(6, "0");
-    const rotatesIn = period - (now % period);
-    const expiresAt = new Date((now + rotatesIn) * 1000);
 
     res.json(
       GetCheckinCodeResponse.parse({
         code,
         expiresAt,
-        rotatesInSeconds: rotatesIn,
+        rotatesInSeconds,
         bookingId: row.booking.id,
         facilityName: row.facility.name,
       }),

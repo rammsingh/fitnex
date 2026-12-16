@@ -8,6 +8,8 @@ import {
   isValidOtp,
   isValidReferralCode,
   calcReferralReward,
+  deductWalletBuckets,
+  refundWalletBuckets,
   CREDIT_RATE_INR,
   WELCOME_BONUS,
   REFERRAL_BONUS,
@@ -226,5 +228,71 @@ describe("calcReferralReward", () => {
   it("new user total after signup = WELCOME_BONUS + REFERRAL_BONUS when referred", () => {
     const reward = calcReferralReward("AWARDED");
     expect(WELCOME_BONUS + reward.newUser).toBe(110);
+  });
+});
+
+// ── Wallet Bucket Deduction & Cancellation Refund ───────────────────────────
+
+describe("Wallet Buckets — deductWalletBuckets & refundWalletBuckets", () => {
+  it("deducts bonusBalance first and paid balance second for mixed-balance booking", () => {
+    const res = deductWalletBuckets(50, 30, 60);
+    expect(res.bonusCreditsUsed).toBe(30);
+    expect(res.paidCreditsUsed).toBe(30);
+    expect(res.newBonusBalance).toBe(0);
+    expect(res.newBalance).toBe(20);
+  });
+
+  it("deducts only bonusBalance when bonus covers full cost", () => {
+    const res = deductWalletBuckets(50, 100, 40);
+    expect(res.bonusCreditsUsed).toBe(40);
+    expect(res.paidCreditsUsed).toBe(0);
+    expect(res.newBonusBalance).toBe(60);
+    expect(res.newBalance).toBe(50);
+  });
+
+  it("deducts only paid balance when bonusBalance is 0", () => {
+    const res = deductWalletBuckets(80, 0, 25);
+    expect(res.bonusCreditsUsed).toBe(0);
+    expect(res.paidCreditsUsed).toBe(25);
+    expect(res.newBonusBalance).toBe(0);
+    expect(res.newBalance).toBe(55);
+  });
+
+  it("throws on insufficient combined credits", () => {
+    expect(() => deductWalletBuckets(20, 30, 51)).toThrow("Insufficient Bharat Credits");
+  });
+
+  it("refunds mixed-balance booking back to exact original paid and bonus buckets", () => {
+    const deducted = deductWalletBuckets(50, 30, 60); // paidUsed=30, bonusUsed=30 -> left 20 paid, 0 bonus
+    const refunded = refundWalletBuckets(
+      deducted.newBalance,
+      deducted.newBonusBalance,
+      60,
+      deducted.paidCreditsUsed,
+      deducted.bonusCreditsUsed,
+    );
+    expect(refunded.newBalance).toBe(50);
+    expect(refunded.newBonusBalance).toBe(30);
+    expect(refunded.paidRefunded).toBe(30);
+    expect(refunded.bonusRefunded).toBe(30);
+  });
+
+  it("refunds pure-bonus booking back into bonusBalance only (not main balance)", () => {
+    const deducted = deductWalletBuckets(10, 100, 25); // 10 paid, 75 bonus
+    const refunded = refundWalletBuckets(
+      deducted.newBalance,
+      deducted.newBonusBalance,
+      25,
+      deducted.paidCreditsUsed,
+      deducted.bonusCreditsUsed,
+    );
+    expect(refunded.newBalance).toBe(10);
+    expect(refunded.newBonusBalance).toBe(100);
+  });
+
+  it("falls back to paid balance for legacy rows with 0/0 tracked buckets", () => {
+    const refunded = refundWalletBuckets(10, 20, 40, 0, 0);
+    expect(refunded.newBalance).toBe(50);
+    expect(refunded.newBonusBalance).toBe(20);
   });
 });

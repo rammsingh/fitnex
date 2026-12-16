@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { sql } from "drizzle-orm";
 import { db, osmLocationsTable } from "@workspace/db";
-import { requireAuth } from "../middlewares/session";
+import { requireRole } from "../middlewares/session";
 import { sendPromoEmail } from "../lib/email";
 
 const router: IRouter = Router();
@@ -68,10 +68,18 @@ router.get("/discover/near", async (req, res): Promise<void> => {
       .orderBy(distanceExpr)
       .limit(limit);
 
+    const isPrivileged = Boolean(
+      req.user?.isSuperAdmin || req.user?.role === "ADMIN" || req.user?.role === "MARKETING",
+    );
+    const sanitized = results.map((r) => ({
+      ...r,
+      phone: isPrivileged ? r.phone : null,
+    }));
+
     res.json({
-      total:  results.length,
+      total:  sanitized.length,
       source: "local_db",
-      results,
+      results: sanitized,
     });
   } catch (err) {
     req.log.error({ err }, "discover/near db error");
@@ -84,7 +92,7 @@ router.get("/discover/near", async (req, res): Promise<void> => {
  * Send a single promotional email to a gym owner.
  * Body: { to, facilityName, facilityAddress?, ownerName?, city? }
  */
-router.post("/discover/promo-email", requireAuth, async (req, res): Promise<void> => {
+router.post("/discover/promo-email", requireRole(["ADMIN", "MARKETING"]), async (req, res): Promise<void> => {
   const { to, facilityName, facilityAddress, ownerName, city, subject, body } = req.body ?? {};
 
   if (!to || !facilityName) {
@@ -115,7 +123,7 @@ router.post("/discover/promo-email", requireAuth, async (req, res): Promise<void
  * Send promotional emails to multiple gym owners in one request.
  * Body: { items: Array<{ to, facilityName, facilityAddress?, ownerName?, city? }> }
  */
-router.post("/discover/promo-bulk-email", requireAuth, async (req, res): Promise<void> => {
+router.post("/discover/promo-bulk-email", requireRole(["ADMIN", "MARKETING"]), async (req, res): Promise<void> => {
   const items: Array<{ to: string; facilityName: string; facilityAddress?: string; ownerName?: string; city?: string; body?: string }> =
     req.body?.items ?? [];
   const sharedSubject: string | undefined = req.body?.subject ?? undefined;

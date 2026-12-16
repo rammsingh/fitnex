@@ -13,11 +13,11 @@ Copy `.env.example` to `.env` in the repository root and configure your PostgreS
 
 ```env
 DATABASE_URL=postgresql://postgres:<YOUR_PASSWORD>@localhost:5432/fitnex
-PORT=8080
+PORT=8081
 NODE_ENV=development
 SESSION_SECRET=<random-64-char-hex>
 BASE_PATH=/
-VITE_API_URL=http://localhost:8080
+VITE_API_URL=http://localhost:8081
 ```
 
 > **Note:** `SMTP_*`, `OPENAI_API_KEY`, and `GOOGLE_PLACES_API_KEY` are optional. If unset, emails log to console and AI Content Studio returns HTTP `503` gracefully without blocking server startup.
@@ -55,10 +55,10 @@ Both `import:csv` and `import:xlsx` perform idempotent upserts into `osm_locatio
 Run the API server and frontend SPA in separate terminals:
 
 ```bash
-# Terminal 1 — Express 5 API Server (port 8080)
+# Terminal 1 — Express 5 API Server (port 8081)
 pnpm run dev:api
 
-# Terminal 2 — React + Vite Frontend (port 5173, proxies /api -> localhost:8080)
+# Terminal 2 — React + Vite Frontend (port 5173, proxies /api -> localhost:8081)
 pnpm run dev:web
 ```
 
@@ -72,7 +72,7 @@ Open `http://localhost:5173` in your browser.
 # Full workspace TypeScript check
 pnpm run typecheck
 
-# Credit Engine & Settlement Engine unit tests (88 tests)
+# Credit Engine, TOTP & Settlement Engine unit tests (99 tests)
 pnpm run test
 
 # Production builds

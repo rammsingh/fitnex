@@ -22,6 +22,15 @@ const transporter = SMTP_CONFIGURED
 const FROM = process.env.SMTP_FROM ?? "noreply@fitnex.co.in";
 const APP_URL = process.env.APP_URL ?? "https://fitnex.co.in";
 
+export function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 async function send(options: nodemailer.SendMailOptions): Promise<void> {
   if (!transporter) {
     logger.warn({ to: options.to, subject: options.subject }, "SMTP not configured — email skipped");
@@ -71,8 +80,8 @@ export async function sendInviteEmail(lead: LeadInfo): Promise<void> {
     <p>India's first unified fitness pass platform</p>
   </div>
   <div class="body">
-    <p>Dear ${lead.contactName ?? `Team ${lead.name}`},</p>
-    <p>We'd love to welcome <strong>${lead.name}</strong> (${typeName} · ${lead.city}) to the Fitnex network — India's growing credit-based fitness aggregator.</p>
+    <p>Dear ${escapeHtml(lead.contactName ?? `Team ${lead.name}`)},</p>
+    <p>We'd love to welcome <strong>${escapeHtml(lead.name)}</strong> (${escapeHtml(typeName)} · ${escapeHtml(lead.city)}) to the Fitnex network — India's growing credit-based fitness aggregator.</p>
 
     <div class="highlight">
       <strong>💡 What is the Bharat Credit model?</strong><br>
@@ -90,7 +99,7 @@ export async function sendInviteEmail(lead: LeadInfo): Promise<void> {
       <a href="${joinLink}">Join Fitnex Now →</a>
     </div>
 
-    <p style="font-size:13px; color:#666;">This exclusive link is for <strong>${lead.name}</strong> at ${lead.address}, ${lead.city} - ${lead.pincode}. Complete the form in under 2 minutes and our team will verify your listing within 24 hours.</p>
+    <p style="font-size:13px; color:#666;">This exclusive link is for <strong>${escapeHtml(lead.name)}</strong> at ${escapeHtml(lead.address)}, ${escapeHtml(lead.city)} - ${escapeHtml(lead.pincode)}. Complete the form in under 2 minutes and our team will verify your listing within 24 hours.</p>
   </div>
   <div class="footer">
     Fitnex · RKS Global · sales@rksglobal.co.in<br>
@@ -135,9 +144,9 @@ export async function sendPromoEmail(info: PromoEmailInfo): Promise<void> {
     ? `${APP_URL}/partner-register?ref=${info.refId}`
     : `${APP_URL}/partner-register`;
 
-  const greeting = info.ownerName ? `Hi ${info.ownerName},` : "Hi Gym Manager,";
+  const greeting = info.ownerName ? `Hi ${escapeHtml(info.ownerName)},` : "Hi Gym Manager,";
   const addressLine = info.facilityAddress
-    ? `your facility at <strong>${info.facilityAddress}${info.city ? `, ${info.city}` : ""}</strong>`
+    ? `your facility at <strong>${escapeHtml(info.facilityAddress)}${info.city ? `, ${escapeHtml(info.city)}` : ""}</strong>`
     : `your facility`;
 
   const html = `
@@ -210,7 +219,7 @@ export async function sendPromoEmail(info: PromoEmailInfo): Promise<void> {
   <div class="footer">
     <strong>Fitnex · RKS Global AI Consulting Pvt Ltd</strong><br>
     sales@rksglobal.co.in · ${APP_URL}<br><br>
-    You're receiving this because <strong>${info.facilityName}</strong> was identified as a great fit for our partner network.
+    You're receiving this because <strong>${escapeHtml(info.facilityName)}</strong> was identified as a great fit for our partner network.
     This is a one-time outreach from our business development team.
   </div>
 </div>
@@ -219,10 +228,10 @@ export async function sendPromoEmail(info: PromoEmailInfo): Promise<void> {
 
   const bodyHtml = info.customBody
     ? (() => {
-        const isHtml = /<[a-z][\s\S]*>/i.test(info.customBody!);
-        const content = isHtml
-          ? info.customBody!
-          : info.customBody!.split("\n\n").map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("\n");
+        const content = escapeHtml(info.customBody)
+          .split("\n\n")
+          .map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`)
+          .join("\n");
         return `<!DOCTYPE html>
 <html>
 <head><meta charset="utf-8"><style>
@@ -286,14 +295,14 @@ export async function sendSalesAlert(reg: RegistrationInfo): Promise<void> {
   <div class="body">
     <div class="alert">A new facility has submitted a partnership request via Fitnex.</div>
     <table>
-      <tr><td>Facility Name</td><td>${reg.facilityName}</td></tr>
-      <tr><td>Type</td><td>${typeName}</td></tr>
-      <tr><td>Owner / Contact</td><td>${reg.ownerName}</td></tr>
-      <tr><td>Email</td><td>${reg.email}</td></tr>
-      <tr><td>Phone</td><td>${reg.phone}</td></tr>
-      <tr><td>Address</td><td>${reg.address}</td></tr>
-      <tr><td>City</td><td>${reg.city}</td></tr>
-      <tr><td>Pin Code</td><td>${reg.pincode}</td></tr>
+      <tr><td>Facility Name</td><td>${escapeHtml(reg.facilityName)}</td></tr>
+      <tr><td>Type</td><td>${escapeHtml(typeName)}</td></tr>
+      <tr><td>Owner / Contact</td><td>${escapeHtml(reg.ownerName)}</td></tr>
+      <tr><td>Email</td><td>${escapeHtml(reg.email)}</td></tr>
+      <tr><td>Phone</td><td>${escapeHtml(reg.phone)}</td></tr>
+      <tr><td>Address</td><td>${escapeHtml(reg.address)}</td></tr>
+      <tr><td>City</td><td>${escapeHtml(reg.city)}</td></tr>
+      <tr><td>Pin Code</td><td>${escapeHtml(reg.pincode)}</td></tr>
       ${reg.refLeadId ? `<tr><td>Ref Lead ID</td><td>${reg.refLeadId}</td></tr>` : ""}
     </table>
     <p style="margin-top:24px; font-size:13px; color:#666;">Please verify and onboard this facility in the Admin → Partner Hub within 24 hours.</p>
@@ -306,6 +315,35 @@ export async function sendSalesAlert(reg: RegistrationInfo): Promise<void> {
   await send({
     to: "sales@rksglobal.co.in",
     subject: `🔔 New Partner Registration: ${reg.facilityName} (${typeName} · ${reg.city})`,
+    html,
+  });
+}
+
+export async function sendSupportEmail(opts: {
+  to: string;
+  ticketNumber: string;
+  subject: string;
+  heading: string;
+  bodyText: string;
+}): Promise<void> {
+  const html = `<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"></head>
+<body style="font-family:Arial,sans-serif;background:#f7f7f9;padding:24px;color:#222;">
+  <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:10px;padding:24px;border:1px solid #e5e7eb;">
+    <div style="font-size:12px;color:#f97316;font-weight:bold;letter-spacing:0.05em;">FITNEX SUPPORT CENTRE</div>
+    <h2 style="margin:8px 0 12px;">${escapeHtml(opts.heading)}</h2>
+    <p style="font-size:13px;color:#555;">Ticket ID: <strong>${escapeHtml(opts.ticketNumber)}</strong></p>
+    <p style="font-size:14px;line-height:1.5;">${escapeHtml(opts.bodyText)}</p>
+    <hr style="border:none;border-top:1px solid #eee;margin:20px 0;" />
+    <p style="font-size:12px;color:#888;">Track your ticket inside the Fitnex Support Centre (/support).</p>
+  </div>
+</body>
+</html>`;
+
+  await send({
+    to: opts.to,
+    subject: `[${opts.ticketNumber}] ${opts.subject}`,
     html,
   });
 }

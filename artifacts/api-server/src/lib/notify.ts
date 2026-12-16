@@ -8,7 +8,11 @@ export type NotifType =
   | "PAYOUT_PAID"
   | "PARTNER_REQUEST"
   | "BOOKING_REMINDER"
-  | "PROMO_OFFER";
+  | "PROMO_OFFER"
+  | "SUPPORT_CREATED"
+  | "SUPPORT_REPLY"
+  | "SUPPORT_STATUS"
+  | "SUPPORT_ESCALATED";
 
 interface CreateNotifOpts {
   userId: string;
@@ -130,4 +134,36 @@ export async function createBookingReminder(opts: {
     body:   `Your session at ${opts.facilityName} starts at ${when}. Get ready — don't forget your water bottle!`,
     metadata: { bookingId: opts.bookingId, creditsCharged: opts.creditsCharged },
   });
+}
+
+/**
+ * Notify all ADMIN users about a newly created or escalated support ticket.
+ */
+export async function notifyAdminsForSupport(opts: {
+  ticketId: string;
+  ticketNumber: string;
+  subject: string;
+  priority: string;
+  escalated?: boolean;
+}) {
+  const admins = await db
+    .select({ id: usersTable.id })
+    .from(usersTable)
+    .where(eq(usersTable.role, "ADMIN"));
+
+  if (admins.length === 0) return;
+
+  await Promise.allSettled(
+    admins.map((a) =>
+      createNotification({
+        userId: a.id,
+        type: opts.escalated ? "SUPPORT_ESCALATED" : "SUPPORT_CREATED",
+        title: opts.escalated
+          ? `ESCALATED Ticket ${opts.ticketNumber}`
+          : `New ${opts.priority} Support Ticket ${opts.ticketNumber}`,
+        body: opts.subject,
+        metadata: { ticketId: opts.ticketId, ticketNumber: opts.ticketNumber },
+      }),
+    ),
+  );
 }

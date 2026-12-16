@@ -1,11 +1,12 @@
 import { Router, type IRouter } from "express";
-import { eq, and, desc, ne, inArray } from "drizzle-orm";
+import { eq, and, desc, inArray } from "drizzle-orm";
 import {
   db,
   facilitiesTable,
   slotsTable,
   bookingsTable,
   payoutsTable,
+  usersTable,
 } from "@workspace/db";
 import {
   GetOwnerEarningsResponse,
@@ -14,10 +15,12 @@ import {
   RequestPayoutResponse,
   MarkPayoutPaidResponse,
 } from "@workspace/api-zod";
-import { requireAuth } from "../middlewares/session";
+import { requireAuth, requireAdmin, requireRole } from "../middlewares/session";
 import { createNotification } from "../lib/notify";
+import { calcAvailableForPayout } from "../utils/settlementEngine";
 
 const router: IRouter = Router();
+const requirePartner = requireRole(["PARTNER", "ADMIN"]);
 
 function monthKey(d: Date) {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
@@ -38,6 +41,8 @@ async function computeEarnings(userId: string) {
   }> = [];
 
   if (facilityIds.length > 0) {
+    // Only ATTENDED bookings are realized and eligible for partner payout;
+    // BOOKED reservations remain in escrow until check-in and can still be cancelled.
     const rows = await db
       .select({
         facilityId: slotsTable.facilityId,
@@ -49,7 +54,7 @@ async function computeEarnings(userId: string) {
       .where(
         and(
           inArray(slotsTable.facilityId, facilityIds),
-          ne(bookingsTable.status, "CANCELLED"),
+          eq(bookingsTable.status, "ATTENDED"),
         ),
       );
     bookings = rows;
@@ -67,7 +72,7 @@ async function computeEarnings(userId: string) {
     return {
       facilityId: f.id,
       facilityName: f.name,
-      facilityType: f.type as "GYM" | "YOGA",
+      facilityType: f.type as "GYM" | "YOGA" | "CLUB",
       totalCredits,
       thisMonthCredits,
       bookingsCount: fb.length,
@@ -98,11 +103,11 @@ async function computeEarnings(userId: string) {
   const thisMonthCredits = perFacility.reduce((s, f) => s + f.thisMonthCredits, 0);
   const lifetimeBookings = bookings.length;
 
-  // Subtract paid + pending payouts to get available
+  // Deduct 25% platform commission + 18% GST on commission, then paid & pending payouts
   const payouts = await db.select().from(payoutsTable).where(eq(payoutsTable.ownerId, userId));
   const paidOutCredits = payouts.filter((p) => p.status === "PAID").reduce((s, p) => s + p.amountCredits, 0);
   const pendingPayoutCredits = payouts.filter((p) => p.status === "PENDING").reduce((s, p) => s + p.amountCredits, 0);
-  const availableForPayout = Math.max(0, totalCredits - paidOutCredits - pendingPayoutCredits);
+  const availableForPayout = calcAvailableForPayout(totalCredits, paidOutCredits, pendingPayoutCredits);
 
   return {
     totalCredits,
@@ -143,29 +148,58 @@ router.get("/admin/payouts", requireAuth, async (req, res): Promise<void> => {
   res.json(ListPayoutsResponse.parse(rows.map(payoutDto)));
 });
 
-router.post("/admin/payouts", requireAuth, async (req, res): Promise<void> => {
+router.post("/admin/payouts", requireAuth, requirePartner, async (req, res): Promise<void> => {
   const parsed = RequestPayoutBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
   const userId = req.user!.id;
-  const summary = await computeEarnings(userId);
-  if (parsed.data.amountCredits > summary.availableForPayout) {
+
+  const outcome = await db.transaction(async (tx) => {
+    // Serialize concurrent payout requests per owner
+    await tx.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, userId)).for("update");
+
+    const facilities = await tx.select({ id: facilitiesTable.id }).from(facilitiesTable).where(eq(facilitiesTable.ownerId, userId));
+    const facilityIds = facilities.map((f) => f.id);
+    let realizedCredits = 0;
+    if (facilityIds.length > 0) {
+      const attended = await tx
+        .select({ creditsCharged: bookingsTable.creditsCharged })
+        .from(bookingsTable)
+        .innerJoin(slotsTable, eq(slotsTable.id, bookingsTable.slotId))
+        .where(and(inArray(slotsTable.facilityId, facilityIds), eq(bookingsTable.status, "ATTENDED")));
+      realizedCredits = attended.reduce((s, r) => s + r.creditsCharged, 0);
+    }
+
+    const payouts = await tx.select().from(payoutsTable).where(eq(payoutsTable.ownerId, userId));
+    const paidOut = payouts.filter((p) => p.status === "PAID").reduce((s, p) => s + p.amountCredits, 0);
+    const pending = payouts.filter((p) => p.status === "PENDING").reduce((s, p) => s + p.amountCredits, 0);
+    const availableForPayout = calcAvailableForPayout(realizedCredits, paidOut, pending);
+
+    if (parsed.data.amountCredits > availableForPayout) {
+      return { ok: false as const, availableForPayout };
+    }
+
+    const [created] = await tx
+      .insert(payoutsTable)
+      .values({
+        ownerId: userId,
+        amountCredits: parsed.data.amountCredits,
+        status: "PENDING",
+      })
+      .returning();
+
+    return { ok: true as const, payout: created };
+  });
+
+  if (!outcome.ok) {
     res.status(400).json({
-      error: `Only ${summary.availableForPayout} credits are available for payout`,
+      error: `Only ${outcome.availableForPayout} credits are available for payout`,
     });
     return;
   }
-
-  const [payout] = await db
-    .insert(payoutsTable)
-    .values({
-      ownerId: userId,
-      amountCredits: parsed.data.amountCredits,
-      status: "PENDING",
-    })
-    .returning();
+  const payout = outcome.payout;
 
   // Notify the partner that their payout is pending
   createNotification({
@@ -179,17 +213,16 @@ router.post("/admin/payouts", requireAuth, async (req, res): Promise<void> => {
   res.json(RequestPayoutResponse.parse(payoutDto(payout)));
 });
 
-router.post("/admin/payouts/:id/mark-paid", requireAuth, async (req, res): Promise<void> => {
+router.post("/admin/payouts/:id/mark-paid", requireAuth, requireAdmin, async (req, res): Promise<void> => {
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   if (!id) {
     res.status(400).json({ error: "Missing payout id" });
     return;
   }
-  const userId = req.user!.id;
   const [payout] = await db
     .select()
     .from(payoutsTable)
-    .where(and(eq(payoutsTable.id, id), eq(payoutsTable.ownerId, userId)));
+    .where(eq(payoutsTable.id, id));
   if (!payout) {
     res.status(404).json({ error: "Payout not found" });
     return;
@@ -203,12 +236,16 @@ router.post("/admin/payouts/:id/mark-paid", requireAuth, async (req, res): Promi
   const [updated] = await db
     .update(payoutsTable)
     .set({ status: "PAID", paidAt: new Date(), reference })
-    .where(eq(payoutsTable.id, id))
+    .where(and(eq(payoutsTable.id, id), eq(payoutsTable.status, "PENDING")))
     .returning();
+  if (!updated) {
+    res.status(409).json({ error: "Payout already settled or not pending" });
+    return;
+  }
 
   // Notify the partner that their payout was settled
   createNotification({
-    userId,
+    userId: payout.ownerId,
     type: "PAYOUT_PAID",
     title: "Payout settled",
     body: `₹${updated.amountCredits.toLocaleString("en-IN")} has been credited to your account (ref: ${reference}).`,

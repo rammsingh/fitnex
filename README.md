@@ -42,7 +42,7 @@
 
 ## Quick Start
 
-See [LOCAL_SETUP_AND_RUN_GUIDE.md](file:///C:/Projects/Github/RKS_GYM_Project/doc/Project%20document/LOCAL_SETUP_AND_RUN_GUIDE.md) for full setup instructions.
+See [LOCAL_SETUP_AND_RUN_GUIDE.md](doc/Project%20document/LOCAL_SETUP_AND_RUN_GUIDE.md) for full setup instructions.
 
 ```bash
 pnpm install

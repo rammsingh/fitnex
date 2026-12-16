@@ -15,9 +15,10 @@ import {
   CreateSlotResponse,
   DeleteSlotResponse,
 } from "@workspace/api-zod";
-import { requireAuth } from "../middlewares/session";
+import { requireAuth, requireRole } from "../middlewares/session";
 
 const router: IRouter = Router();
+const requirePartner = requireRole(["PARTNER", "ADMIN"]);
 
 router.get("/admin/facilities", requireAuth, async (req, res): Promise<void> => {
   const userId = req.user!.id;
@@ -62,7 +63,7 @@ router.get("/admin/facilities", requireAuth, async (req, res): Promise<void> => 
   res.json(ListMyFacilitiesResponse.parse(enriched));
 });
 
-router.post("/admin/facilities", requireAuth, async (req, res): Promise<void> => {
+router.post("/admin/facilities", requireAuth, requirePartner, async (req, res): Promise<void> => {
   const parsed = CreateFacilityBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -122,7 +123,7 @@ router.get("/admin/facilities/:id/slots", requireAuth, async (req, res): Promise
   res.json(ListFacilitySlotsResponse.parse(slots));
 });
 
-router.post("/admin/facilities/:id/slots", requireAuth, async (req, res): Promise<void> => {
+router.post("/admin/facilities/:id/slots", requireAuth, requirePartner, async (req, res): Promise<void> => {
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   if (!id) {
     res.status(400).json({ error: "Missing facility id" });
@@ -160,7 +161,7 @@ router.post("/admin/facilities/:id/slots", requireAuth, async (req, res): Promis
   res.json(CreateSlotResponse.parse(slot));
 });
 
-router.delete("/admin/slots/:id", requireAuth, async (req, res): Promise<void> => {
+router.delete("/admin/slots/:id", requireAuth, requirePartner, async (req, res): Promise<void> => {
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   if (!id) {
     res.status(400).json({ error: "Missing slot id" });

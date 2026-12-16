@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { eq, and, ne } from "drizzle-orm";
-import { db, usersTable, walletsTable, referralsTable } from "@workspace/db";
+import { db, usersTable, walletsTable, referralsTable, consentRecordsTable, userAuthIdentitiesTable, sessionsTable } from "@workspace/db";
+import { createRateLimiter } from "../middlewares/security";
 import {
   RequestOtpBody,
   VerifyOtpBody,
@@ -15,6 +16,13 @@ import {
   requireAuth,
   SESSION_COOKIE,
 } from "../middlewares/session";
+import { enforceOrRegisterDevice } from "./authSecurity";
+import {
+  isOtpProviderReady,
+  issueOtpChallenge,
+  markOtpTransferPending,
+  validateAndConsumeOtpChallenge,
+} from "../utils/authSecurityEngine";
 
 import {
   normalizePhone,
@@ -25,6 +33,7 @@ import {
 } from "../utils/creditEngine";
 
 const router: IRouter = Router();
+const authRateLimiter = createRateLimiter({ windowMs: 60_000, max: 35, keyPrefix: "auth" });
 
 async function ensureUniqueReferralCode(): Promise<string> {
   for (let attempt = 0; attempt < 10; attempt++) {
@@ -54,7 +63,7 @@ router.get("/referral/:code", async (req, res): Promise<void> => {
 });
 
 // ── OTP Request ─────────────────────────────────────────────────────────────
-router.post("/auth/otp/request", async (req, res): Promise<void> => {
+router.post("/auth/otp/request", authRateLimiter, async (req, res): Promise<void> => {
   const parsed = RequestOtpBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -72,20 +81,31 @@ router.post("/auth/otp/request", async (req, res): Promise<void> => {
     .from(usersTable)
     .where(eq(usersTable.phone, phone));
 
+  issueOtpChallenge(phone, MOCK_OTP);
   req.log.info({ phone, isNewUser: !existing }, "OTP requested (mock)");
-  res.json({ sent: true, devOtp: MOCK_OTP, isNewUser: !existing });
+  res.json({
+    sent: true,
+    devOtp: process.env.NODE_ENV === "production" ? undefined : MOCK_OTP,
+    isNewUser: !existing,
+  });
 });
 
 // ── OTP Verify ──────────────────────────────────────────────────────────────
-router.post("/auth/otp/verify", async (req, res): Promise<void> => {
+router.post("/auth/otp/verify", authRateLimiter, async (req, res): Promise<void> => {
+  const envCheck = isOtpProviderReady();
+  if (!envCheck.allowed) {
+    res.status(envCheck.status).json({ error: envCheck.error });
+    return;
+  }
   const parsed = VerifyOtpBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
   const phone = normalizePhone(parsed.data.phone);
-  if (parsed.data.otp !== MOCK_OTP) {
-    res.status(401).json({ error: "Invalid OTP" });
+  const otpCheck = validateAndConsumeOtpChallenge(phone, parsed.data.otp, "login");
+  if (!otpCheck.ok) {
+    res.status(otpCheck.status).json({ error: otpCheck.error });
     return;
   }
 
@@ -128,6 +148,9 @@ router.post("/auth/otp/verify", async (req, res): Promise<void> => {
     const role = isSuperAdmin ? "ADMIN" : "USER";
     const referralCode = await ensureUniqueReferralCode();
 
+    const marketingOptIn = req.body?.marketingOptIn === true;
+    const isAgeEligible = req.body?.isAdultConfirmed === true;
+
     [user] = await db
       .insert(usersTable)
       .values({
@@ -135,14 +158,44 @@ router.post("/auth/otp/verify", async (req, res): Promise<void> => {
         fullName,
         isSuperAdmin,
         role,
-        deviceId:     incomingDeviceId,
+        deviceId:       incomingDeviceId,
         referralCode,
-        referredById: referrerId ?? undefined,
-        lastLoginLat: incomingLat,
-        lastLoginLon: incomingLon,
-        lastLoginAt:  new Date(),
+        referredById:   referrerId ?? undefined,
+        lastLoginLat:   incomingLat,
+        lastLoginLon:   incomingLon,
+        lastLoginAt:    new Date(),
+        marketingOptIn,
       })
       .returning();
+
+    // Record DPDP consent baseline without pre-selecting optional marketing
+    await db.insert(consentRecordsTable).values([
+      {
+        userId: user.id,
+        purpose: "ESSENTIAL_SERVICE",
+        consentGranted: true,
+        noticeVersion: "v1.0-draft",
+        source: "registration",
+      },
+      {
+        userId: user.id,
+        purpose: "MARKETING_OPTIONAL",
+        consentGranted: marketingOptIn,
+        noticeVersion: "v1.0-draft",
+        source: "registration",
+      },
+      ...(isAgeEligible
+        ? [
+            {
+              userId: user.id,
+              purpose: "AGE_ELIGIBILITY_DECLARATION",
+              consentGranted: true,
+              noticeVersion: "v1.0-draft",
+              source: "registration",
+            },
+          ]
+        : []),
+    ]);
 
     // Welcome bonus wallet
     const { creditLedgerTable } = await import("@workspace/db");
@@ -206,23 +259,6 @@ router.post("/auth/otp/verify", async (req, res): Promise<void> => {
     }
   } else {
     // ── EXISTING USER ─────────────────────────────────────────────────────
-    // Device lock check (super admin is exempt — can log in from any device)
-    if (phone !== SUPER_ADMIN_PHONE && incomingDeviceId && user.deviceId && user.deviceId !== incomingDeviceId) {
-      res.status(403).json({
-        error: "Login blocked: this account is registered to a different device. Please contact support if you changed your phone.",
-      });
-      return;
-    }
-
-    // First login on new device: bind device ID (skip for super admin)
-    if (phone !== SUPER_ADMIN_PHONE && incomingDeviceId && !user.deviceId) {
-      [user] = await db
-        .update(usersTable)
-        .set({ deviceId: incomingDeviceId })
-        .where(eq(usersTable.id, user.id))
-        .returning();
-    }
-
     // Ensure referral code exists
     if (!user.referralCode) {
       const referralCode = await ensureUniqueReferralCode();
@@ -256,7 +292,39 @@ router.post("/auth/otp/verify", async (req, res): Promise<void> => {
       .returning();
   }
 
+  // Record PHONE_OTP identity & cryptographic device binding on signup
+  await db
+    .insert(userAuthIdentitiesTable)
+    .values({ userId: user.id, provider: "PHONE_OTP", providerSubject: phone })
+    .onConflictDoNothing();
+
+  const existingCookieSid = (req as typeof req & { cookies?: Record<string, string> }).cookies?.[SESSION_COOKIE];
+  if (existingCookieSid) await destroySession(existingCookieSid);
+
+  const devCheck = await enforceOrRegisterDevice({
+    req,
+    res,
+    user,
+    provider: "PHONE_OTP",
+    clientDeviceHint: incomingDeviceId,
+    allowTransfer: req.body?.confirmDeviceTransfer === true,
+  });
+  if (!devCheck.allowed) {
+    markOtpTransferPending(phone);
+    res.status(devCheck.status).json({
+      error: devCheck.message,
+      code: devCheck.code,
+      activeDeviceLabel: devCheck.activeDeviceLabel,
+      requiresOtpVerification: true,
+    });
+    return;
+  }
+
   const sid = await createSession(user.id);
+  await db
+    .update(sessionsTable)
+    .set({ deviceRecordId: devCheck.deviceRecordId, rotatedAt: new Date() })
+    .where(eq(sessionsTable.id, sid));
   setSessionCookie(res, sid);
   res.json({
     user: {
@@ -270,7 +338,7 @@ router.post("/auth/otp/verify", async (req, res): Promise<void> => {
 });
 
 // ── Device Login (skip OTP if same remembered device) ───────────────────────
-router.post("/auth/device-login", async (req, res): Promise<void> => {
+router.post("/auth/device-login", authRateLimiter, async (req, res): Promise<void> => {
   const { phone: rawPhone, deviceId } = req.body as { phone?: string; deviceId?: string };
 
   if (!rawPhone || !deviceId) {
@@ -300,7 +368,39 @@ router.post("/auth/device-login", async (req, res): Promise<void> => {
     .set({ lastLoginAt: new Date() })
     .where(eq(usersTable.id, user.id));
 
+  // Record PHONE_OTP identity & cryptographic device binding on signup
+  await db
+    .insert(userAuthIdentitiesTable)
+    .values({ userId: user.id, provider: "PHONE_OTP", providerSubject: phone })
+    .onConflictDoNothing();
+
+  const existingCookieSid = (req as typeof req & { cookies?: Record<string, string> }).cookies?.[SESSION_COOKIE];
+  if (existingCookieSid) await destroySession(existingCookieSid);
+
+  const devCheck = await enforceOrRegisterDevice({
+    req,
+    res,
+    user,
+    provider: "PHONE_OTP",
+    clientDeviceHint: deviceId.trim(),
+    allowTransfer: false,
+  });
+  if (!devCheck.allowed) {
+    markOtpTransferPending(phone);
+    res.status(devCheck.status).json({
+      error: devCheck.message,
+      code: devCheck.code,
+      activeDeviceLabel: devCheck.activeDeviceLabel,
+      requiresOtpVerification: true,
+    });
+    return;
+  }
+
   const sid = await createSession(user.id);
+  await db
+    .update(sessionsTable)
+    .set({ deviceRecordId: devCheck.deviceRecordId, rotatedAt: new Date() })
+    .where(eq(sessionsTable.id, sid));
   setSessionCookie(res, sid);
   req.log.info({ userId: user.id, phone }, "device-login: session created");
   res.json({

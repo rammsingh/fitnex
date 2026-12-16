@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, MapPin, Star, Clock, Users, Zap, Loader2 } from "lucide-react";
 import { format, parseISO } from "date-fns";
+import FacilityReviews from "@/components/facility-reviews";
 
 export default function FacilityDetail() {
   const { id } = useParams<{ id: string }>();
@@ -206,6 +207,8 @@ export default function FacilityDetail() {
               })
             )}
           </div>
+
+          <FacilityReviews facilityId={facility.id} />
         </div>
       </div>
     </div>

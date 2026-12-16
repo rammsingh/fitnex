@@ -2,11 +2,11 @@ import { Router, type IRouter } from "express";
 import { eq, sum, count, desc } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db, creditLedgerTable, bookingsTable, facilitiesTable, usersTable, referralsTable } from "@workspace/db";
-import { requireAuth, requireSuperAdmin } from "../middlewares/session";
+import { requireAuth, requireAdmin, requireSuperAdmin } from "../middlewares/session";
 
 const router: IRouter = Router();
 
-router.get("/admin-panel/platform-stats", requireAuth, async (_req, res): Promise<void> => {
+router.get("/admin-panel/platform-stats", requireAuth, requireAdmin, async (_req, res): Promise<void> => {
   const [ledger, bookingCount, facilityCount, userCount] = await Promise.all([
     db.select({ type: creditLedgerTable.type, total: sum(creditLedgerTable.amount) })
       .from(creditLedgerTable)

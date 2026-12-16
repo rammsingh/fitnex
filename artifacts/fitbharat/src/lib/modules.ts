@@ -56,7 +56,7 @@ export const MODULES: Record<ModuleId, ModuleConfig> = {
 
 export function getModuleForPath(path: string): ModuleConfig {
   if (path.startsWith("/admin-panel")) return MODULES.admin;
-  if (path.startsWith("/marketing")) return MODULES.marketing;
+  if (path.startsWith("/marketing") || path.startsWith("/growth")) return MODULES.marketing;
   if (path.startsWith("/partner") || path.startsWith("/admin")) return MODULES.partner;
   return MODULES.user;
 }

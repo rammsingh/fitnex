@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, and, ne, inArray, sum, count, desc, asc } from "drizzle-orm";
+import { eq, and, inArray, sum, count, desc, asc } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import {
   db,
@@ -13,22 +13,15 @@ import {
   walletsTable,
 } from "@workspace/db";
 import { requireSuperAdmin, requireAuth } from "../middlewares/session";
+import {
+  COMMISSION_RATE,
+  GST_RATE,
+  INR_PER_CREDIT,
+  calcSettlement as commissionBreakdown,
+  calcAvailableForPayout,
+} from "../utils/settlementEngine";
 
 const router: IRouter = Router();
-
-const COMMISSION_RATE = 0.25;
-const GST_RATE        = 0.18;
-const INR_PER_CREDIT  = 10;
-
-function commissionBreakdown(grossCredits: number) {
-  const commission    = Math.floor(grossCredits * COMMISSION_RATE);
-  const gst           = Math.floor(commission * GST_RATE);
-  const netCredits    = grossCredits - commission - gst;
-  const netInr        = netCredits * INR_PER_CREDIT;
-  const commissionInr = commission * INR_PER_CREDIT;
-  const gstInr        = gst * INR_PER_CREDIT;
-  return { grossCredits, commission, gst, netCredits, netInr, commissionInr, gstInr };
-}
 
 // ── Unified Financial Audit Summary ─────────────────────────────────────────
 router.get("/audit/summary", requireSuperAdmin, async (_req, res): Promise<void> => {
@@ -131,7 +124,7 @@ router.get("/audit/partner-settlements", requireSuperAdmin, async (_req, res): P
             .where(
               and(
                 inArray(slotsTable.facilityId, facilityIds),
-                ne(bookingsTable.status, "CANCELLED"),
+                eq(bookingsTable.status, "ATTENDED"),
               ),
             );
           grossCredits = bkRows.reduce((s, b) => s + b.creditsCharged, 0);
@@ -166,7 +159,7 @@ router.get("/audit/partner-settlements", requireSuperAdmin, async (_req, res): P
           paidOutInr:          paidOutCredits * INR_PER_CREDIT,
           pendingCredits,
           pendingInr:          pendingCredits * INR_PER_CREDIT,
-          availableForPayout:  Math.max(0, bk.netCredits - paidOutCredits - pendingCredits),
+          availableForPayout:  calcAvailableForPayout(grossCredits, paidOutCredits, pendingCredits),
         };
       }),
     );
@@ -321,7 +314,7 @@ router.get("/audit/my-settlement", requireAuth, async (req, res): Promise<void> 
         .where(
           and(
             inArray(slotsTable.facilityId, facilityIds),
-            ne(bookingsTable.status, "CANCELLED"),
+            eq(bookingsTable.status, "ATTENDED"),
           ),
         );
       grossCredits = bkRows.reduce((s, b) => s + b.creditsCharged, 0);
@@ -348,7 +341,7 @@ router.get("/audit/my-settlement", requireAuth, async (req, res): Promise<void> 
       paidOutInr:         paidOutCredits * INR_PER_CREDIT,
       pendingCredits,
       pendingInr:         pendingCredits * INR_PER_CREDIT,
-      availableForPayout: Math.max(0, bk.netCredits - paidOutCredits - pendingCredits),
+      availableForPayout: calcAvailableForPayout(grossCredits, paidOutCredits, pendingCredits),
     });
   } catch (err) {
     res.status(500).json({ error: "Failed to load settlement" });
@@ -431,7 +424,7 @@ router.get("/audit/export.csv", requireSuperAdmin, async (_req, res): Promise<vo
           .select({ creditsCharged: bookingsTable.creditsCharged })
           .from(bookingsTable)
           .innerJoin(slotsTable, eq(slotsTable.id, bookingsTable.slotId))
-          .where(and(inArray(slotsTable.facilityId, facilityIds), ne(bookingsTable.status, "CANCELLED")));
+          .where(and(inArray(slotsTable.facilityId, facilityIds), eq(bookingsTable.status, "ATTENDED")));
         gross = bkRows.reduce((s, b) => s + b.creditsCharged, 0);
         bkCount = bkRows.length;
       }

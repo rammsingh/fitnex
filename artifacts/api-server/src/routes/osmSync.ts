@@ -67,7 +67,12 @@ router.get("/osm/facilities", async (req, res): Promise<void> => {
       .limit(limit)
       .offset(offset);
 
-    res.json({ total: rows.length, offset, results: rows });
+    const privileged = Boolean(req.user && (req.user.isSuperAdmin || req.user.role === "ADMIN" || req.user.role === "MARKETING"));
+    const sanitized = privileged
+      ? rows
+      : rows.map((r) => ({ ...r, phone: null, ownerName: null }));
+
+    res.json({ total: sanitized.length, offset, results: sanitized });
   } catch (err) {
     req.log.error({ err }, "osm/facilities query error");
     res.status(500).json({ error: "Failed to query facilities" });

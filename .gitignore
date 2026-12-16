@@ -56,3 +56,6 @@ Thumbs.db
 # Local database snapshots (contain sensitive production/user data)
 database/*.sql
 database/*.dump
+
+# Uploaded support ticket attachments
+storage/

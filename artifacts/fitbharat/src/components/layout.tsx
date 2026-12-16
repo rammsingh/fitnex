@@ -12,6 +12,8 @@ import {
   QrCode,
   User as UserIcon,
   Layers,
+  LifeBuoy,
+  Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import NotificationBell from "@/components/notification-bell";
@@ -53,11 +55,15 @@ const ALL_NAV_LINKS: NavLink[] = [
   { href: "/",          label: "Discover",      module: "user",      match: (p) => p === "/" || p.startsWith("/facility"), roles: ["USER", "PARTNER", "ADMIN", "MARKETING"] },
   { href: "/bookings",  label: "Bookings",       module: "user",      match: (p) => p.startsWith("/bookings"),              roles: ["USER", "PARTNER", "ADMIN", "MARKETING"] },
   { href: "/wallet",    label: "Wallet",         module: "user",      match: (p) => p === "/wallet",                        roles: ["USER", "PARTNER", "ADMIN", "MARKETING"] },
+  { href: "/support",   label: "Support",        module: "user",      match: (p) => p === "/support",                       roles: ["USER", "PARTNER", "ADMIN", "MARKETING"] },
   { href: "/profile",   label: "My Profile",     module: "user",      match: (p) => p === "/profile",                      roles: ["USER", "PARTNER", "ADMIN", "MARKETING"] },
   { href: "/partner",   label: "Partner Desk",   module: "partner",   match: (p) => p.startsWith("/partner"),              roles: ["PARTNER", "ADMIN"] },
   { href: "/admin",     label: "Partner Hub",    module: "partner",   match: (p) => p.startsWith("/admin") && !p.startsWith("/admin-panel"), roles: ["PARTNER", "ADMIN"] },
+  { href: "/support?audience=PARTNER", label: "Support", module: "partner", match: (p) => p.startsWith("/support"), roles: ["PARTNER", "ADMIN"] },
   { href: "/admin-panel", label: "Control Tower", module: "admin",    match: (p) => p.startsWith("/admin-panel"),           roles: ["ADMIN"] },
+  { href: "/growth",    label: "AI Growth Engine", module: "admin",   match: (p) => p.startsWith("/growth"),                roles: ["ADMIN"] },
   { href: "/marketing", label: "Marketing Hub",  module: "marketing", match: (p) => p.startsWith("/marketing"),            roles: ["MARKETING", "ADMIN"] },
+  { href: "/growth",    label: "AI Command",     module: "marketing", match: (p) => p.startsWith("/growth"),                roles: ["MARKETING", "ADMIN"] },
 ];
 
 type MobileLink = {
@@ -73,11 +79,15 @@ const MOBILE_NAV_LINKS: MobileLink[] = [
   { href: "/",           Icon: MapPin,      label: "Discover", module: "user",      match: (p) => p === "/" || p.startsWith("/facility"), roles: ["USER", "PARTNER", "ADMIN", "MARKETING"] },
   { href: "/bookings",   Icon: Calendar,    label: "Bookings", module: "user",      match: (p) => p.startsWith("/bookings"),              roles: ["USER", "PARTNER", "ADMIN", "MARKETING"] },
   { href: "/wallet",     Icon: WalletIcon,  label: "Wallet",   module: "user",      match: (p) => p === "/wallet",                        roles: ["USER", "PARTNER", "ADMIN", "MARKETING"] },
+  { href: "/support",    Icon: LifeBuoy,    label: "Support",  module: "user",      match: (p) => p === "/support",                       roles: ["USER", "PARTNER", "ADMIN", "MARKETING"] },
   { href: "/profile",    Icon: UserIcon,    label: "Profile",  module: "user",      match: (p) => p === "/profile",                       roles: ["USER", "PARTNER", "ADMIN", "MARKETING"] },
   { href: "/partner",    Icon: QrCode,      label: "Desk",     module: "partner",   match: (p) => p.startsWith("/partner"),               roles: ["PARTNER", "ADMIN"] },
   { href: "/admin",      Icon: Building2,   label: "Hub",      module: "partner",   match: (p) => p.startsWith("/admin") && !p.startsWith("/admin-panel"), roles: ["PARTNER", "ADMIN"] },
+  { href: "/support?audience=PARTNER", Icon: LifeBuoy, label: "Help", module: "partner", match: (p) => p.startsWith("/support"), roles: ["PARTNER", "ADMIN"] },
   { href: "/admin-panel",Icon: ShieldCheck, label: "Tower",    module: "admin",     match: (p) => p.startsWith("/admin-panel"),           roles: ["ADMIN"] },
+  { href: "/growth",     Icon: Sparkles,    label: "AI Hub",   module: "admin",     match: (p) => p.startsWith("/growth"),                roles: ["ADMIN"] },
   { href: "/marketing",  Icon: Megaphone,   label: "Mktg",     module: "marketing", match: (p) => p.startsWith("/marketing"),             roles: ["MARKETING", "ADMIN"] },
+  { href: "/growth",     Icon: Sparkles,    label: "AI Hub",   module: "marketing", match: (p) => p.startsWith("/growth"),                roles: ["MARKETING", "ADMIN"] },
 ];
 
 // Per-module header styling — user module uses clean white/neutral

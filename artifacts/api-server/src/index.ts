@@ -4,7 +4,11 @@ import { logger } from "./lib/logger";
 import { startDataSyncCron } from "./services/dataSyncCron";
 import { startBookingReminderCron } from "./services/bookingReminderCron";
 
-const rawPort = process.env["PORT"] ?? "8080";
+if (process.env["NODE_ENV"] === "production" && (!process.env["SESSION_SECRET"] || process.env["SESSION_SECRET"].length < 32)) {
+  throw new Error("SESSION_SECRET (>= 32 chars) is required in production.");
+}
+
+const rawPort = process.env["PORT"] ?? "8081";
 
 if (!rawPort) {
   throw new Error(

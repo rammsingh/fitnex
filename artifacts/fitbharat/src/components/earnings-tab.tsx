@@ -6,6 +6,7 @@ import {
   useListPayouts,
   useRequestPayout,
   useMarkPayoutPaid,
+  useGetMe,
   getGetOwnerEarningsQueryKey,
   getListPayoutsQueryKey,
 } from "@workspace/api-client-react";
@@ -193,6 +194,8 @@ function RequestPayoutDialog({ available }: { available: number }) {
 export default function EarningsTab() {
   const earningsQuery = useGetOwnerEarnings();
   const payoutsQuery = useListPayouts();
+  const { data: me } = useGetMe();
+  const isAdminUser = me?.user?.role === "ADMIN" || me?.user?.isSuperAdmin;
   const queryClient = useQueryClient();
   const markPaid = useMarkPayoutPaid();
   const { toast } = useToast();
@@ -243,14 +246,14 @@ export default function EarningsTab() {
         <Card className="border-primary/30 bg-primary/5">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              Available for Payout
+              Available for Payout (Net)
             </CardTitle>
             <WalletIcon className="w-4 h-4 text-primary" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-primary">{formatINR(e.availableForPayout)}</div>
             <div className="text-xs text-muted-foreground mt-1">
-              {formatCredits(e.availableForPayout)} credits
+              {formatCredits(e.availableForPayout)} credits (after 25% fee + GST)
             </div>
           </CardContent>
         </Card>
@@ -449,13 +452,13 @@ export default function EarningsTab() {
                     >
                       {p.status}
                     </Badge>
-                    {p.status === "PENDING" && (
+                    {p.status === "PENDING" && isAdminUser && (
                       <Button
                         size="sm"
                         variant="outline"
                         onClick={() => handleMarkPaid(p.id)}
                         disabled={markPaid.isPending}
-                        title="Simulate ops marking this payout as settled"
+                        title="Admin: mark this payout as settled"
                       >
                         Mark paid
                       </Button>

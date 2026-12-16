@@ -746,7 +746,7 @@ export default function PartnerDeskPage() {
 
       {/* Tabs */}
       <Tabs defaultValue="attendance">
-        <TabsList className="bg-orange-100 border border-orange-300">
+        <TabsList className="h-auto w-full flex-wrap sm:inline-flex sm:w-fit bg-orange-100 border border-orange-300">
           <TabsTrigger value="attendance" className="data-[state=active]:bg-orange-500 data-[state=active]:text-white">
             <Users className="w-4 h-4 mr-1.5" />Attendance Desk
           </TabsTrigger>

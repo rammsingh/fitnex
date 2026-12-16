@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRequestOtp, useVerifyOtp, useGetReferralByCode, useDeviceLogin } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,6 +29,7 @@ function getOrCreateDeviceId(): string {
 
 export default function Login() {
   const [, setLocation]       = useLocation();
+  const queryClient           = useQueryClient();
   const { toast }             = useToast();
 
   const [step, setStep]       = useState<Step>("PHONE");
@@ -47,6 +49,21 @@ export default function Login() {
   const [referrerName, setReferrerName] = useState<string | null>(null);
   const [coords,       setCoords]       = useState<{ lat: number; lon: number } | null>(null);
   const [locating,     setLocating]     = useState(false);
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
+  const [adultConfirmed, setAdultConfirmed] = useState(true);
+  const [oauthStatus, setOauthStatus] = useState<{ googleConfigured: boolean; appleConfigured: boolean }>({
+    googleConfigured: false,
+    appleConfigured: false,
+  });
+  const [deviceConflict, setDeviceConflict] = useState<string | null>(null);
+  const [transferringDevice, setTransferringDevice] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/auth/providers")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d) setOauthStatus(d); })
+      .catch(() => {});
+  }, []);
 
   const otpInputRef = useRef<HTMLInputElement>(null);
 
@@ -81,7 +98,7 @@ export default function Login() {
     deviceLogin.mutate(
       { data: { phone: remembered.phone, deviceId: remembered.deviceId } },
       {
-        onSuccess: () => { setLocation("/"); },
+        onSuccess: async () => { await queryClient.invalidateQueries(); setLocation("/"); },
         onError:   () => {
           setAutoLogging(false);
           localStorage.removeItem(REMEMBER_KEY);
@@ -155,8 +172,24 @@ export default function Login() {
         },
       },
       {
-        onSuccess: (data) => {
+        onSuccess: async (data) => {
           localStorage.removeItem(REF_KEY);
+          if (step === "OTP_REGISTER" && marketingOptIn) {
+            fetch("/api/privacy/consent", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              credentials: "include",
+              body: JSON.stringify({ purpose: "MARKETING_OPTIONAL", consentGranted: true, source: "registration" }),
+            }).catch(() => {});
+          }
+          if (step === "OTP_REGISTER" && adultConfirmed) {
+            fetch("/api/privacy/consent", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              credentials: "include",
+              body: JSON.stringify({ purpose: "AGE_ELIGIBILITY_DECLARATION", consentGranted: true, source: "registration" }),
+            }).catch(() => {});
+          }
           if (rememberMe) {
             const deviceId = getOrCreateDeviceId();
             const entry: RememberedDevice = {
@@ -168,10 +201,14 @@ export default function Login() {
           } else {
             localStorage.removeItem(REMEMBER_KEY);
           }
+          await queryClient.invalidateQueries();
           setLocation("/");
         },
         onError: (error: unknown) => {
           const msg = (error as Error).message || "Invalid OTP";
+          if (/already active on|different device|DEVICE_CONFLICT/i.test(msg)) {
+            setDeviceConflict(msg);
+          }
           toast({
             title:       "Verification failed",
             description: msg === "Invalid OTP" && devOtp ? `Invalid OTP. Use the dev hint: ${devOtp}` : msg,
@@ -180,6 +217,30 @@ export default function Login() {
         },
       },
     );
+  };
+
+  const handleConfirmDeviceSwitch = async () => {
+    if (!phone || otp.length < 6) return;
+    setTransferringDevice(true);
+    try {
+      const r = await fetch("/api/auth/device/transfer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ phone, otp, deviceId: getOrCreateDeviceId() }),
+      });
+      const d = await r.json();
+      if (!r.ok) {
+        toast({ title: "Device Switch Failed", description: d.error, variant: "destructive" });
+        return;
+      }
+      setDeviceConflict(null);
+      toast({ title: "Device Switched Successfully", description: "Previous device session has been signed out." });
+      await queryClient.invalidateQueries();
+      setLocation("/");
+    } finally {
+      setTransferringDevice(false);
+    }
   };
 
   const handleLocate = () => {
@@ -359,7 +420,61 @@ export default function Login() {
                       ? <Loader2 className="w-5 h-5 animate-spin" />
                       : <><span>Continue</span><ArrowRight className="w-5 h-5 ml-2" /></>}
                   </Button>
+
+                  <div className="relative py-2">
+                    <div className="absolute inset-0 flex items-center"><span className="w-full border-t" /></div>
+                    <div className="relative flex justify-center text-xs uppercase">
+                      <span className="bg-card px-2 text-muted-foreground">Or continue with</span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() =>
+                        toast({
+                          title: oauthStatus.googleConfigured ? "Google OIDC Ready" : "Google Sign-In Setup Pending",
+                          description: oauthStatus.googleConfigured
+                            ? "Google Identity Services ready."
+                            : "Owner action needed: set GOOGLE_OAUTH_CLIENT_ID in environment.",
+                        })
+                      }
+                    >
+                      Google {oauthStatus.googleConfigured ? "" : "(Setup)"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() =>
+                        toast({
+                          title: oauthStatus.appleConfigured ? "Apple Sign-In Ready" : "Apple Sign-In Setup Pending",
+                          description: oauthStatus.appleConfigured
+                            ? "Apple JS SDK ready."
+                            : "Owner action needed: set APPLE_CLIENT_ID in environment.",
+                        })
+                      }
+                    >
+                      Apple {oauthStatus.appleConfigured ? "" : "(Setup)"}
+                    </Button>
+                  </div>
                 </form>
+              )}
+
+              {deviceConflict && (
+                <div className="mt-4 p-3.5 rounded-xl border border-amber-300 bg-amber-50 space-y-2 text-xs text-amber-950">
+                  <div className="font-bold">Active Device Conflict Detected</div>
+                  <p>{deviceConflict}</p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={transferringDevice || otp.length < 6}
+                    onClick={handleConfirmDeviceSwitch}
+                  >
+                    {transferringDevice && <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" />}
+                    Switch to This Device (Sign Out Old Device)
+                  </Button>
+                </div>
               )}
 
               {/* ── OTP LOGIN (returning user — OTP only) ──────────────── */}
@@ -518,6 +633,29 @@ export default function Login() {
                     {referralCode.length >= 6 && referralQuery.isError && (
                       <p className="text-xs text-red-500">Code not found — double-check it.</p>
                     )}
+                  </div>
+
+                  <div className="space-y-2 rounded-lg border p-3 bg-muted/20 text-xs">
+                    <div className="flex items-start gap-2">
+                      <Checkbox
+                        id="adult-register"
+                        checked={adultConfirmed}
+                        onCheckedChange={(v) => setAdultConfirmed(!!v)}
+                      />
+                      <label htmlFor="adult-register" className="cursor-pointer select-none leading-tight">
+                        I confirm I am 18+ years old (required unless verifiable parental consent is provided under DPDP Rules).
+                      </label>
+                    </div>
+                    <div className="flex items-start gap-2">
+                      <Checkbox
+                        id="marketing-optin-register"
+                        checked={marketingOptIn}
+                        onCheckedChange={(v) => setMarketingOptIn(!!v)}
+                      />
+                      <label htmlFor="marketing-optin-register" className="text-muted-foreground cursor-pointer select-none leading-tight">
+                        [Optional] Send me fitness offers, slot discounts & gym updates (unchecked by default; never required for Fitnex access).
+                      </label>
+                    </div>
                   </div>
 
                   <div className="flex items-center gap-2">

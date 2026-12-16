@@ -85,11 +85,9 @@ export default function BookingsPage() {
                   ? "You haven't booked any sessions yet. Discover gyms near you and get moving!" 
                   : `You don't have any ${statusFilter.toLowerCase()} sessions.`}
               </p>
-              <Link href="/">
-                <a className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2">
-                  <Activity className="w-4 h-4 mr-2" />
-                  Find a Session
-                </a>
+              <Link href="/" className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2">
+                <Activity className="w-4 h-4 mr-2" />
+                Find a Session
               </Link>
             </div>
           ) : (

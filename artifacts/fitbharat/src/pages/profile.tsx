@@ -11,6 +11,8 @@ import { Badge } from "@/components/ui/badge";
 import { useGetMe } from "@workspace/api-client-react";
 import { getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQuery } from "@tanstack/react-query";
+import PrivacyDashboard from "@/components/privacy-dashboard";
+import SecurityDevicesCard from "@/components/security-devices-card";
 
 function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
@@ -37,7 +39,7 @@ export default function ProfilePage() {
   const { data: me, isLoading } = useGetMe();
   const { data: walletData } = useQuery<{ referralCode?: string }>({
     queryKey: ["wallet-referral"],
-    queryFn:  () => fetch("/api/wallet").then((r) => r.json() as Promise<{ referralCode?: string }>),
+    queryFn:  () => fetch("/api/wallet/referrals").then((r) => r.json() as Promise<{ referralCode?: string }>),
   });
 
   const [editing, setEditing]   = useState(false);
@@ -237,6 +239,12 @@ export default function ProfilePage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Linked Sign-In Methods & Registered Device */}
+      <SecurityDevicesCard />
+
+      {/* DPDP Privacy & Data Principal Controls */}
+      <PrivacyDashboard />
     </div>
   );
 }

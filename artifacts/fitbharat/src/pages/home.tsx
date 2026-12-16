@@ -126,26 +126,33 @@ export default function Home() {
             </div>
           </div>
           
-          {/* Name search bar — visible only when list has >5 items or already searching */}
-          {(nameSearch || (facilities && facilities.length > 5)) && (
-            <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
-              <Input
-                value={nameSearch}
-                onChange={(e) => setNameSearch(e.target.value)}
-                placeholder="Search by name…"
-                className="pl-8 pr-8 h-9 text-sm"
-              />
-              {nameSearch && (
-                <button
-                  onClick={() => setNameSearch("")}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-          )}
+          {/* Always-accessible Name / Area Search Bar */}
+          <div className="relative">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+            <Input
+              value={nameSearch}
+              onChange={(e) => setNameSearch(e.target.value)}
+              placeholder="Search gym, yoga studio, or area…"
+              className="pl-8 pr-8 h-9 text-sm"
+            />
+            {nameSearch && (
+              <button
+                onClick={() => setNameSearch("")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between gap-2 text-[11px] bg-orange-50 border border-orange-200/80 rounded-lg px-3 py-1.5 text-orange-900 flex-wrap">
+            <span>
+              <strong>How Fitnex works:</strong> Top up Bharat Credits (₹10 = 1 Cr) → Book any partner slot → Check in via 30s QR pass.
+            </span>
+            <Link href="/support" className="font-semibold underline hover:text-orange-700">
+              Need Help?
+            </Link>
+          </div>
 
           {stats && !nameSearch && (
             <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">

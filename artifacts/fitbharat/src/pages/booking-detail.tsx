@@ -198,8 +198,14 @@ export default function BookingDetail() {
             </CardContent>
           </Card>
 
-          {isUpcoming && (
-            <div className="flex justify-end">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <Button
+              variant="outline"
+              onClick={() => setLocation(`/support?bookingId=${id}`)}
+            >
+              Need Help with this Booking?
+            </Button>
+            {isUpcoming && (
               <AlertDialog>
                 <AlertDialogTrigger asChild>
                   <Button variant="outline" className="text-destructive border-destructive/30 hover:bg-destructive hover:text-white">
@@ -225,8 +231,8 @@ export default function BookingDetail() {
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
-            </div>
-          )}
+            )}
+          </div>
         </div>
 
         {/* Right Column: Check-in / Status */}

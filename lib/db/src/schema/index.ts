@@ -10,3 +10,7 @@ export * from "./notifications";
 export * from "./leads";
 export * from "./osmLocations";
 export * from "./referrals";
+export * from "./support";
+export * from "./aiMarketing";
+export * from "./dpdpAndReviews";
+export * from "./authSecurity";

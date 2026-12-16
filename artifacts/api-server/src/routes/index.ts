@@ -15,6 +15,10 @@ import discoverRouter from "./discover";
 import osmSyncRouter from "./osmSync";
 import auditRouter from "./audit";
 import aiMarketingRouter from "./aiMarketing";
+import supportRouter from "./support";
+import growthEngineRouter from "./growthEngine";
+import dpdpRouter from "./dpdpAndReviews";
+import authSecurityRouter from "./authSecurity";
 
 const router: IRouter = Router();
 
@@ -34,5 +38,9 @@ router.use(discoverRouter);
 router.use(osmSyncRouter);
 router.use(auditRouter);
 router.use(aiMarketingRouter);
+router.use(supportRouter);
+router.use(growthEngineRouter);
+router.use(dpdpRouter);
+router.use(authSecurityRouter);
 
 export default router;

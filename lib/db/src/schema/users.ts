@@ -16,6 +16,10 @@ export const usersTable = pgTable("users", {
   lastLoginLat: doublePrecision("last_login_lat"),
   lastLoginLon: doublePrecision("last_login_lon"),
   lastLoginAt:  timestamp("last_login_at", { withTimezone: true }),
+  // Profile & Communication Consent
+  email: text("email"),
+  marketingOptIn: boolean("marketing_opt_in").notNull().default(true),
+  preferredLanguage: text("preferred_language").notNull().default("en"),
 });
 
 export type User = typeof usersTable.$inferSelect;
