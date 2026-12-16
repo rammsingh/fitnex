@@ -20,7 +20,7 @@ BASE_PATH=/
 VITE_API_URL=http://localhost:8081
 ```
 
-> **Note:** `SMTP_*`, `OPENAI_API_KEY`, and `GOOGLE_PLACES_API_KEY` are optional. If unset, emails log to console and AI Content Studio returns HTTP `503` gracefully without blocking server startup.
+> **Note:** `ALLOWED_ORIGINS`, `SMS_PROVIDER_KEY`, `RAZORPAY_*`, `GOOGLE_OAUTH_CLIENT_ID`, `APPLE_CLIENT_ID`, `SMTP_*`, `OPENAI_API_KEY`, and external marketing channel keys are optional locally (`₹0` AI fallback and dev OTP `802216` operate offline; production requires live credentials per `FITNEX_V4_RELEASE_CHECKLIST.md`).
 
 ---
 
@@ -30,7 +30,7 @@ VITE_API_URL=http://localhost:8081
 # 1. Install all monorepo dependencies
 pnpm install
 
-# 2. Push Drizzle schema to PostgreSQL
+# 2. Push Drizzle schema & V4 migrations (`0001`–`0003`) to PostgreSQL
 pnpm --filter @workspace/db run push
 
 # 3. Seed sample B2C/B2B facilities, slots, users & wallets
@@ -72,7 +72,7 @@ Open `http://localhost:5173` in your browser.
 # Full workspace TypeScript check
 pnpm run typecheck
 
-# Credit Engine, TOTP & Settlement Engine unit tests (99 tests)
+# Backend unit tests (credit engine, settlement, TOTP, security, support, AI — 115 tests)
 pnpm run test
 
 # Production builds
@@ -85,7 +85,7 @@ pnpm --filter @workspace/fitbharat run build
 |---|---|---|
 | Health Check | `GET /api/healthz` | Returns `{ "status": "ok" }` |
 | OTP Login | `/login` | Mock OTP in `creditEngine.ts` is `802216`; Super Admin phone: `9654946353` |
-| B2C Discovery & Wallet | `/`, `/wallet`, `/bookings`, `/profile` | Map search, atomic booking, 30s TOTP QR, referral code |
+| B2C Discovery, Wallet & Support | `/`, `/wallet`, `/bookings`, `/profile`, `/support` | Map search, atomic booking, 30s TOTP QR, Support tickets, DPDP Privacy & Device lock |
 | B2B Partner Hub & Desk | `/admin`, `/partner`, `/partner-register` | Slot CRUD, live QR verification, earnings & payouts |
-| Admin Control Tower | `/admin-panel` | Platform stats, user roles, device resets, financial audit |
+| Admin Control Tower & Growth | `/admin-panel`, `/growth`, `/marketing` | Platform stats, Support Desk, Privacy/Breaches, AI Marketing Command Centre & financial audit |
 | Marketing Hub | `/marketing` | 20K+ city/pincode discovery, leads CRM, promo email, AI studio |
