@@ -52,3 +52,7 @@ Thumbs.db
 .env
 .env.local
 .env.*.local
+
+# Local database snapshots (contain sensitive production/user data)
+database/*.sql
+database/*.dump
