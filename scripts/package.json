@@ -4,7 +4,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "hello": "tsx ./src/hello.ts",
     "seed:osm": "tsx ./src/seedOsmLocations.ts",
     "sync:osm": "tsx ./src/syncOsmData.ts",
     "enrich:pincodes": "tsx ./src/enrichPincodes.ts",

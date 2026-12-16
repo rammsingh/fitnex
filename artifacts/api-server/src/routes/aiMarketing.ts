@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import OpenAI from "openai";
-import { requireAuth } from "../middlewares/session";
+import { requireRole } from "../middlewares/session";
+import { checkAiBudgetAndStop } from "../services/aiEngine";
 
 const router: IRouter = Router();
 
@@ -36,7 +37,12 @@ const TONES: Record<string, string> = {
  * Body: { gymName, city, goal, channel, tone, offer?, targetAudience? }
  * Streams SSE: data: { content: "..." }  then  data: { done: true }
  */
-router.post("/ai/marketing-content", requireAuth, async (req, res): Promise<void> => {
+router.post("/ai/marketing-content", requireRole(["ADMIN", "MARKETING"]), async (req, res): Promise<void> => {
+  const guard = await checkAiBudgetAndStop("ContentGenerationAgent", "sse_marketing_content", 1, req.user!.id);
+  if (!guard.allowed) {
+    res.status(402).json({ error: guard.reason ?? "AI execution blocked by budget or Emergency Stop" });
+    return;
+  }
   const {
     gymName       = "our gym",
     city          = "your city",
@@ -116,7 +122,12 @@ No preamble — start directly with Variation 1.`;
  * Generates an SEO-friendly facility description
  * Body: { gymName, city, amenities[], type }
  */
-router.post("/ai/gym-description", requireAuth, async (req, res): Promise<void> => {
+router.post("/ai/gym-description", requireRole(["PARTNER", "ADMIN", "MARKETING"]), async (req, res): Promise<void> => {
+  const guard = await checkAiBudgetAndStop("ContentGenerationAgent", "sse_gym_description", 1, req.user!.id);
+  if (!guard.allowed) {
+    res.status(402).json({ error: guard.reason ?? "AI execution blocked by budget or Emergency Stop" });
+    return;
+  }
   const {
     gymName  = "our gym",
     city     = "your city",

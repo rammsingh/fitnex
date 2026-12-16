@@ -1,4 +1,4 @@
-import { createReadStream, existsSync } from "fs";
+import { createReadStream } from "fs";
 import { resolve } from "path";
 import { parse } from "csv-parse";
 import { osmLocationsTable } from "@workspace/db/schema";
@@ -9,9 +9,7 @@ import {
   upsertBatch,
 } from "./facilityImportHelper";
 
-const DATA_CSV_PATH = resolve(process.cwd(), "../data/gym_yoga_club_10k_data.csv");
-const ASSET_CSV_PATH = resolve(process.cwd(), "../attached_assets/gym_yoga_club_10k_data_1777646716218.csv");
-const CSV_PATH = existsSync(DATA_CSV_PATH) ? DATA_CSV_PATH : ASSET_CSV_PATH;
+const CSV_PATH = resolve(process.cwd(), "../data/gym_yoga_club_10k_data.csv");
 
 async function main() {
   console.log(`Reading CSV: ${CSV_PATH}`);

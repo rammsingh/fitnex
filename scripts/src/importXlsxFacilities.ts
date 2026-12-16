@@ -1,4 +1,3 @@
-import { existsSync } from "fs";
 import { resolve } from "path";
 import { readSheet } from "read-excel-file/node";
 import { osmLocationsTable } from "@workspace/db/schema";
@@ -9,9 +8,7 @@ import {
   upsertBatch,
 } from "./facilityImportHelper";
 
-const DATA_XLSX_PATH = resolve(process.cwd(), "../data/india_gym_dataset_10k.xlsx");
-const ASSET_XLSX_PATH = resolve(process.cwd(), "../attached_assets/india_gym_dataset_10k_1777646589319.xlsx");
-const XLSX_PATH = existsSync(DATA_XLSX_PATH) ? DATA_XLSX_PATH : ASSET_XLSX_PATH;
+const XLSX_PATH = resolve(process.cwd(), "../data/india_gym_dataset_10k.xlsx");
 
 async function main() {
   console.log(`Reading XLSX: ${XLSX_PATH}`);
